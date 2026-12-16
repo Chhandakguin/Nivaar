@@ -43,7 +43,7 @@ export function GoogleOAuthButton({
         type="button"
         onClick={handleGoogleSignIn}
         disabled={loading}
-        className="flex min-h-12 w-full items-center justify-center gap-2 rounded-[10px] border border-cocoa/35 bg-cream px-4 py-3 text-base font-medium text-cocoa hover:border-cocoa disabled:opacity-60"
+        className="flex min-h-12 w-full items-center justify-center gap-2 rounded-[10px] border border-[#826C63] bg-cream px-4 py-3 text-base font-medium text-cocoa hover:border-cocoa disabled:opacity-60"
       >
         <span aria-hidden="true" className="font-mono text-sm font-bold text-link">
           G
@@ -51,7 +51,7 @@ export function GoogleOAuthButton({
         {loading ? "Redirecting to Google..." : "Continue with Google"}
       </button>
       {errorMessage ? (
-        <p role="alert" className="text-sm font-medium text-danger">
+        <p role="alert" className="text-sm font-medium text-[#93000B]">
           {errorMessage}
         </p>
       ) : null}

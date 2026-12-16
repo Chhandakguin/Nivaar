@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useId, useState } from "react";
-import { NivaarLinkButton } from "./NivaarButton";
+import { NivaarButton, NivaarLinkButton } from "./NivaarButton";
 import { NivaarIcon, type NivaarIconName } from "./NivaarIcons";
 import { NivaarLogo } from "./NivaarLogo";
 import { NivaarBadge } from "./NivaarStatus";
@@ -59,6 +59,8 @@ export interface NivaarOfficerNavProps {
   ctaVariant?: "primary" | "cream";
   skipToHref?: string;
   showMobileBottomBar?: boolean;
+  accountLabel?: string;
+  signOutAction?: (formData: FormData) => void | Promise<void>;
 }
 
 export function NivaarOfficerNav({
@@ -71,6 +73,8 @@ export function NivaarOfficerNav({
   ctaVariant = "primary",
   skipToHref = "#nivaar-main-content",
   showMobileBottomBar = true,
+  accountLabel,
+  signOutAction,
 }: NivaarOfficerNavProps) {
   const menuId = useId();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -83,14 +87,16 @@ export function NivaarOfficerNav({
         </a>
 
         <div className={[styles.container, styles.headerInner].join(" ")}>
-          <div className={styles.rowWrap}>
+          <div className={styles.headerBrandGroup}>
             <Link
               href={homeHref}
               className={[styles.brandLink, styles.focusRing].join(" ")}
             >
               <NivaarLogo variant="horizontal" size="lg" tone="on-sky" decorative />
             </Link>
-            <NivaarBadge tone="neutral">{portalLabel}</NivaarBadge>
+            <NivaarBadge tone="neutral" className={styles.officerPortalBadgeHeader}>
+              {portalLabel}
+            </NivaarBadge>
           </div>
 
           <nav aria-label="Officer primary" className={styles.navWrapper}>
@@ -134,6 +140,30 @@ export function NivaarOfficerNav({
             >
               <span>{ctaLabel}</span>
             </NivaarLinkButton>
+
+            {accountLabel || signOutAction ? (
+              <div className={styles.officerDesktopUtility}>
+                {accountLabel ? (
+                  <span
+                    className={[
+                      styles.badge,
+                      styles.badgeNeutral,
+                      styles.officerAccountBadge,
+                    ].join(" ")}
+                    title={accountLabel}
+                  >
+                    {accountLabel}
+                  </span>
+                ) : null}
+                {signOutAction ? (
+                  <form action={signOutAction}>
+                    <NivaarButton type="submit" variant="secondary">
+                      <span>Sign out</span>
+                    </NivaarButton>
+                  </form>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         </div>
 
@@ -143,7 +173,23 @@ export function NivaarOfficerNav({
             className={[styles.container, styles.stackXs].join(" ")}
             style={{ paddingBlockEnd: "0.75rem" }}
           >
-            <div className={[styles.card, styles.cardElevated].join(" ")} style={{ padding: "0.5rem" }}>
+            <div
+              className={[styles.card, styles.cardElevated, styles.stackSm].join(" ")}
+              style={{ padding: "0.75rem" }}
+            >
+              <div className={styles.mobileOnlyBadgeRow}>
+                <NivaarBadge tone="neutral">{portalLabel}</NivaarBadge>
+              </div>
+
+              {accountLabel ? (
+                <p
+                  className={[styles.labelMd, styles.mutedText].join(" ")}
+                  style={{ margin: 0, paddingInline: "0.5rem" }}
+                >
+                  {accountLabel}
+                </p>
+              ) : null}
+
               <ul className={styles.navPopoverList}>
                 {items.map((item) => (
                   <li key={item.key}>
@@ -159,6 +205,26 @@ export function NivaarOfficerNav({
                   </li>
                 ))}
               </ul>
+
+              <div className={styles.mobileOnlyAction}>
+                <NivaarLinkButton
+                  href={ctaHref}
+                  variant={ctaVariant === "cream" ? "secondary" : ctaVariant}
+                  fullWidth
+                  onClick={() => setMenuOpen(false)}
+                  leadingIcon={<NivaarIcon name="assignment_ind" size={20} />}
+                >
+                  <span>{ctaLabel}</span>
+                </NivaarLinkButton>
+              </div>
+
+              {signOutAction ? (
+                <form action={signOutAction} className={styles.dividerTop}>
+                  <NivaarButton type="submit" variant="secondary" fullWidth>
+                    <span>Sign out</span>
+                  </NivaarButton>
+                </form>
+              ) : null}
             </div>
           </div>
         ) : null}

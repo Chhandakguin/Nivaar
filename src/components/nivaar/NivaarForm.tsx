@@ -304,7 +304,7 @@ export function NivaarLanguageSelector({
               paddingBlock: "0.375rem",
               borderColor: isActive
                 ? "var(--nivaar-brand-cocoa)"
-                : "var(--nivaar-border-subtle)",
+                : "var(--nivaar-border-control)",
             }}
           >
             {option.label}

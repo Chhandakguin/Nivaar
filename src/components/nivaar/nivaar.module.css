@@ -15,6 +15,7 @@
   --nivaar-on-brand-cocoa: #F7ECE6;
   --nivaar-text-muted: #5E453B;
   --nivaar-border-subtle: #DFD1C9;
+  --nivaar-border-control: #826C63;
 
   --nivaar-status-critical: #B91C1C;
   --nivaar-on-status-critical: #FFFFFF;
@@ -116,6 +117,11 @@
   inset-block-start: -100%;
   inset-inline-start: 1rem;
   z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 44px;
+  min-block-size: 44px;
   padding: 0.625rem 1rem;
   border-radius: var(--nivaar-radius-button);
   background-color: var(--nivaar-brand-cocoa);
@@ -124,6 +130,7 @@
   font-size: 0.875rem;
   font-weight: 600;
   text-decoration: none;
+  box-sizing: border-box;
 }
 
 .skipLink:focus-visible {
@@ -240,11 +247,13 @@
   align-items: center;
   justify-content: center;
   gap: var(--nivaar-gutter-sm);
+  min-inline-size: 44px;
   min-block-size: 44px;
   padding-inline: 1.25rem;
   padding-block: 0.625rem;
   border-radius: var(--nivaar-radius-button);
   border: 1px solid transparent;
+  box-sizing: border-box;
   font-family: var(--nivaar-font-sans-family);
   font-size: 0.875rem;
   font-weight: 600;
@@ -352,7 +361,7 @@
 }
 
 .cardInteractive {
-  border: 1px solid var(--nivaar-border-subtle);
+  border: 1px solid var(--nivaar-border-control);
   transition:
     transform var(--nivaar-duration-state) var(--nivaar-ease-state),
     border-color var(--nivaar-duration-state) var(--nivaar-ease-state);
@@ -392,6 +401,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--nivaar-gutter-xs);
+  min-inline-size: 0;
 }
 
 .fieldLabel {
@@ -427,6 +437,8 @@
   position: relative;
   display: flex;
   align-items: center;
+  inline-size: 100%;
+  min-inline-size: 0;
 }
 
 .controlIconStart {
@@ -478,7 +490,12 @@
 
 .select {
   appearance: none;
-  padding-inline-end: 2.25rem;
+  padding-inline-end: 2.75rem;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .controlHasStartIcon {
@@ -492,7 +509,7 @@
 
 .inputSubtleBorder,
 .selectSubtleBorder {
-  border-color: var(--nivaar-border-subtle);
+  border-color: var(--nivaar-border-control);
 }
 
 .input:focus-visible,
@@ -521,13 +538,45 @@
 }
 
 .checkbox {
+  appearance: none;
   inline-size: 1.25rem;
   block-size: 1.25rem;
   margin-block-start: 0.125rem;
   flex-shrink: 0;
+  border: 1.5px solid var(--nivaar-border-control);
+  background-color: var(--nivaar-brand-cream);
+  color: var(--nivaar-on-brand-cocoa);
   accent-color: var(--nivaar-brand-cocoa);
   border-radius: 4px;
   cursor: pointer;
+  display: inline-grid;
+  place-content: center;
+  transition:
+    background-color var(--nivaar-duration-state) var(--nivaar-ease-state),
+    border-color var(--nivaar-duration-state) var(--nivaar-ease-state);
+}
+
+.checkbox::before {
+  content: "";
+  inline-size: 0.65rem;
+  block-size: 0.65rem;
+  transform: scale(0);
+  transition: transform var(--nivaar-duration-state) var(--nivaar-ease-state);
+  background-color: var(--nivaar-on-brand-cocoa);
+  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+}
+
+.checkbox:checked {
+  background-color: var(--nivaar-brand-cocoa);
+  border-color: var(--nivaar-brand-cocoa);
+}
+
+.checkbox:checked::before {
+  transform: scale(1);
+}
+
+.checkbox[aria-invalid="true"] {
+  border-color: var(--nivaar-status-critical);
 }
 
 .checkbox:focus-visible {
@@ -637,19 +686,50 @@
 
 /* Citizen Navigation Header & Popover Menu */
 .headerInner {
-  min-block-size: 80px;
-  padding-block: 0.75rem;
+  min-block-size: 72px;
+  padding-block: 0.625rem;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--nivaar-gutter-md);
+  gap: var(--nivaar-gutter-sm);
+}
+
+@media (min-width: 768px) {
+  .headerInner {
+    min-block-size: 80px;
+    padding-block: 0.75rem;
+    flex-wrap: wrap;
+    gap: var(--nivaar-gutter-md);
+  }
+}
+
+.headerBrandGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nivaar-gutter-sm);
+  min-inline-size: 0;
+  flex-shrink: 0;
+}
+
+.officerPortalBadgeHeader {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .officerPortalBadgeHeader {
+    display: inline-flex;
+    max-inline-size: 13rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 
 .brandLink {
   display: inline-flex;
   align-items: center;
   gap: 0.625rem;
+  min-inline-size: 44px;
   min-block-size: 44px;
   border-radius: var(--nivaar-radius-button);
   text-decoration: none;
@@ -681,7 +761,9 @@
 .navLink {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.375rem;
+  min-inline-size: 44px;
   min-block-size: 44px;
   padding-inline: 1rem;
   padding-block: 0.5rem;
@@ -692,6 +774,7 @@
   font-weight: 600;
   line-height: 1.25rem;
   white-space: nowrap;
+  box-sizing: border-box;
   transition: opacity var(--nivaar-duration-state) var(--nivaar-ease-state);
 }
 
@@ -709,6 +792,10 @@
 
 .menuButton {
   display: inline-flex;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  white-space: nowrap;
+  flex-shrink: 0;
   anchor-name: --nivaar-nav-menu-btn;
 }
 
@@ -732,7 +819,7 @@
   margin-block-start: 0.5rem;
   padding: 0.75rem;
   border-radius: var(--nivaar-radius-card);
-  border: 1px solid var(--nivaar-border-subtle);
+  border: 1px solid var(--nivaar-border-control);
   background-color: var(--nivaar-brand-cream);
   color: var(--nivaar-on-brand-cream);
   overflow: auto;
@@ -766,9 +853,11 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  min-inline-size: 44px;
   min-block-size: 44px;
   padding-inline: 0.875rem;
   padding-block: 0.625rem;
+  box-sizing: border-box;
   border-radius: var(--nivaar-radius-button);
   color: var(--nivaar-brand-cocoa);
   text-decoration: none;
@@ -786,10 +875,59 @@
 }
 
 .headerActions {
-  display: flex;
+  display: none;
   align-items: center;
   gap: var(--nivaar-gutter-sm);
   flex-shrink: 0;
+}
+
+@media (min-width: 640px) {
+  .headerActions {
+    display: flex;
+  }
+}
+
+.mobileOnlyAction {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nivaar-gutter-sm);
+  margin-block-start: var(--nivaar-gutter-sm);
+  padding-block-start: var(--nivaar-gutter-sm);
+  border-block-start: 1px solid var(--nivaar-border-subtle);
+}
+
+.mobileOnlyBadgeRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nivaar-gutter-sm);
+  padding-inline: 0.5rem;
+}
+
+@media (min-width: 640px) {
+  .mobileOnlyAction,
+  .mobileOnlyBadgeRow {
+    display: none;
+  }
+}
+
+.officerDesktopUtility {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .officerDesktopUtility {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--nivaar-gutter-sm);
+  }
+}
+
+.officerAccountBadge {
+  max-inline-size: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-color: var(--nivaar-border-control);
 }
 
 /* Mobile Bottom Citizen Navigation */
@@ -827,6 +965,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.125rem;
+  min-inline-size: 44px;
   min-block-size: 48px;
   padding-inline: 0.25rem;
   border-radius: var(--nivaar-radius-button);
@@ -835,19 +974,31 @@
   font-size: 0.75rem;
   font-weight: 500;
   line-height: 1rem;
+  box-sizing: border-box;
 }
 
 .mobileBottomLink[aria-current="page"] {
   color: var(--nivaar-brand-cocoa);
+  background-color: rgba(70, 46, 37, 0.08);
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-.mobileBottomReportLink {
+.mobileBottomReportLink,
+.mobileBottomLink.mobileBottomReportLink,
+.mobileBottomReportLink[aria-current="page"],
+.mobileBottomLink.mobileBottomReportLink[aria-current="page"] {
   background-color: var(--nivaar-brand-cocoa);
   color: var(--nivaar-on-brand-cocoa);
   font-weight: 600;
+}
+
+.mobileBottomReportLink[aria-current="page"],
+.mobileBottomLink.mobileBottomReportLink[aria-current="page"] {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 /* Footer */
@@ -884,6 +1035,7 @@
   align-items: center;
   gap: 0.625rem;
   inline-size: fit-content;
+  min-inline-size: 44px;
   min-block-size: 44px;
   border-radius: var(--nivaar-radius-button);
   text-decoration: none;
@@ -901,7 +1053,9 @@
 .footerLink {
   display: inline-flex;
   align-items: center;
+  min-inline-size: 44px;
   min-block-size: 44px;
+  padding-inline: 0.25rem;
   color: var(--nivaar-brand-cocoa);
   font-size: 0.75rem;
   font-weight: 600;
@@ -909,6 +1063,7 @@
   letter-spacing: 0.2px;
   text-decoration: underline;
   text-underline-offset: 4px;
+  box-sizing: border-box;
 }
 
 /* Landing Page Layout */
@@ -1015,6 +1170,8 @@
   .input,
   .select,
   .textarea,
+  .checkbox,
+  .checkbox::before,
   .navLink {
     transition: none;
   }
@@ -1034,6 +1191,12 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--nivaar-gutter-lg);
   align-items: end;
+}
+
+.colSpan7,
+.colSpan6,
+.colSpan5 {
+  min-inline-size: 0;
 }
 
 @media (min-width: 1024px) {
@@ -1251,6 +1414,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--nivaar-gutter-xs);
+  min-inline-size: 44px;
   min-block-size: 44px;
   padding-inline: 0.5rem;
   border-radius: var(--nivaar-radius-button);
@@ -1259,12 +1423,14 @@
   font-size: 0.875rem;
   text-decoration: underline;
   text-underline-offset: 4px;
+  box-sizing: border-box;
 }
 
 .breadcrumbLink {
   display: inline-flex;
   align-items: center;
   gap: var(--nivaar-gutter-xs);
+  min-inline-size: 44px;
   min-block-size: 44px;
   inline-size: fit-content;
   border-radius: var(--nivaar-radius-button);
@@ -1272,6 +1438,7 @@
   font-size: 0.75rem;
   font-weight: 600;
   text-decoration: none;
+  box-sizing: border-box;
 }
 
 .breadcrumbLink:hover {
@@ -1409,6 +1576,10 @@
   .select,
   .textarea {
     border: 1px solid ButtonText;
+  }
+
+  .checkbox {
+    appearance: auto;
   }
 
   .focusRing:focus-visible,

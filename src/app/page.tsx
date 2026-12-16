@@ -1,6 +1,6 @@
 import {
+  NIVAAR_FOOTER_LINKS,
   NivaarLandingPage,
-  type NivaarFooterLink,
   type NivaarNavItem,
 } from "@/components/nivaar";
 import { getOptionalAuthSession } from "@/lib/auth/session";
@@ -12,6 +12,7 @@ export default async function Home() {
 
   const navItems: NivaarNavItem[] = [
     { key: "nearby", label: "Nearby Issues", href: "/citizen" },
+    { key: "map", label: "Public Map", href: "/map" },
     { key: "report", label: "Report an Issue", href: "/report" },
     ...(activeMemberships.length > 0
       ? [{ key: "analytics" as const, label: "Officer Portal", href: "/officer" }]
@@ -23,24 +24,16 @@ export default async function Home() {
     },
   ];
 
-  const footerLinks: NivaarFooterLink[] = [
-    { label: "Nearby Issues", href: "/citizen" },
-    { label: "Report an Issue", href: "/report" },
-    { label: "Officer Portal", href: "/officer" },
-    { label: "Account Profile", href: "/profile" },
-    { label: "Sign In", href: "/auth/login" },
-  ];
-
   return (
     <NivaarLandingPage
       navItems={navItems}
-      footerLinks={footerLinks}
+      footerLinks={NIVAAR_FOOTER_LINKS}
       routes={{
         home: "/",
         report: "/report",
-        map: "/citizen",
+        map: "/map",
       }}
-      secondaryCtaLabel="Explore Ward Feed"
+      secondaryCtaLabel="Explore Public Map"
     />
   );
 }

@@ -10,6 +10,7 @@ import { NivaarFooter } from "./NivaarFooter";
 import {
   NivaarCheckbox,
   NivaarField,
+  NivaarInput,
   NivaarLanguageSelector,
   NivaarSelect,
   NivaarTextarea,
@@ -68,6 +69,11 @@ export interface NivaarReportIssueProps {
   selectedWardId?: string;
   onWardChange?: (wardId: string) => void;
   gpsState?: NivaarGpsLockState;
+  onRetryGps?: () => void;
+  isRetryingGps?: boolean;
+  gpsRecoveryGuidance?: string;
+  landmarkAddress?: string;
+  onLandmarkAddressChange?: (value: string) => void;
   categories: readonly NivaarIssueCategoryOption[];
   selectedCategory: string;
   onCategoryChange?: (value: string) => void;
@@ -77,6 +83,7 @@ export interface NivaarReportIssueProps {
   onDescriptionChange?: (value: string) => void;
   onVoiceNoteClick?: () => void;
   isRecordingVoice?: boolean;
+  voiceNoteNotice?: string;
   consentChecked: boolean;
   onConsentChange?: (checked: boolean) => void;
   onSubmit: (payload: NivaarReportSubmitPayload) => void | Promise<void>;
@@ -84,6 +91,11 @@ export interface NivaarReportIssueProps {
   feedback?: NivaarAsyncFeedback | null;
   duplicateMatches?: readonly NivaarDuplicateMatch[];
   onConfirmDuplicate?: (ticketId: string) => void;
+  confirmingDuplicateId?: string | null;
+  confirmedDuplicateIds?: readonly string[];
+  duplicateSummaryText?: string;
+  duplicateEmptyText?: string;
+  duplicateFeedback?: NivaarAsyncFeedback | null;
   navItems?: readonly NivaarNavItem[];
   footerLinks?: readonly NivaarFooterLink[];
   showBottomNav?: boolean;
@@ -111,6 +123,11 @@ export function NivaarReportIssue({
     status: "acquiring",
     addressLabel: "Waiting for GPS or manual street landmark",
   },
+  onRetryGps,
+  isRetryingGps = false,
+  gpsRecoveryGuidance = "Enable Location in your browser site settings (lock or location icon in the address bar) and click Retry GPS. Exact GPS coordinates are required by the intake API and are never fabricated.",
+  landmarkAddress = "",
+  onLandmarkAddressChange,
   categories,
   selectedCategory,
   onCategoryChange,
@@ -120,6 +137,7 @@ export function NivaarReportIssue({
   onDescriptionChange,
   onVoiceNoteClick,
   isRecordingVoice = false,
+  voiceNoteNotice = "Voice transcription service not yet enabled — type description in English, Hindi, or Bengali.",
   consentChecked,
   onConsentChange,
   onSubmit,
@@ -127,6 +145,11 @@ export function NivaarReportIssue({
   feedback,
   duplicateMatches = [],
   onConfirmDuplicate,
+  confirmingDuplicateId = null,
+  confirmedDuplicateIds = [],
+  duplicateSummaryText = "Nearby sanitized public tickets within ~100m in the selected ward are checked automatically.",
+  duplicateEmptyText = "No matching public tickets found nearby yet.",
+  duplicateFeedback,
   navItems = NIVAAR_CITIZEN_APP_NAV,
   footerLinks = NIVAAR_FOOTER_LINKS,
   showBottomNav = true,
@@ -193,8 +216,9 @@ export function NivaarReportIssue({
       <NivaarCitizenNav
         homeHref={routes?.home ?? "/"}
         items={navItems}
+        activeKey="report"
         ctaLabel="Nearby Issues"
-        ctaHref={routes?.feed ?? "/issues"}
+        ctaHref={routes?.feed ?? "/citizen"}
         ctaVariant="cream"
         showMobileBottomBar={showBottomNav}
         bottomNavRoutes={routes}
@@ -374,6 +398,49 @@ export function NivaarReportIssue({
                           {gpsState.addressLabel}
                         </p>
                       ) : null}
+
+                      {gpsState.status !== "locked" && onRetryGps ? (
+                        <div className={styles.stackXs} style={{ paddingBlockStart: "0.25rem" }}>
+                          <div>
+                            <NivaarButton
+                              variant="secondary"
+                              disabled={isRetryingGps}
+                              onClick={onRetryGps}
+                              leadingIcon={<NivaarIcon name="my_location" size={18} />}
+                            >
+                              <span>{isRetryingGps ? "Retrying GPS..." : "Retry GPS"}</span>
+                            </NivaarButton>
+                          </div>
+                          {gpsState.status === "unavailable" ? (
+                            <p
+                              className={[styles.labelSm, styles.mutedText].join(" ")}
+                              style={{ margin: 0 }}
+                              role="status"
+                            >
+                              {gpsRecoveryGuidance}
+                            </p>
+                          ) : null}
+                        </div>
+                      ) : null}
+
+                      {gpsState.status === "unavailable" && onLandmarkAddressChange ? (
+                        <NivaarField
+                          label="Street Landmark / Fallback Address (Optional)"
+                          hint="Helps ward reviewers identify the spot; live GPS coordinates remain required by /api/reports to submit."
+                        >
+                          {({ id, describedBy, invalid }) => (
+                            <NivaarInput
+                              id={id}
+                              name="landmarkAddress"
+                              aria-describedby={describedBy}
+                              invalid={invalid}
+                              value={landmarkAddress}
+                              placeholder="e.g., Near Sector V Bus Stop, Salt Lake"
+                              onChange={(event) => onLandmarkAddressChange(event.target.value)}
+                            />
+                          )}
+                        </NivaarField>
+                      ) : null}
                     </div>
 
                     <NivaarField label="Ward" required>
@@ -419,8 +486,21 @@ export function NivaarReportIssue({
                       >
                         <span>{isRecordingVoice ? "Stop Recording" : "Voice Note"}</span>
                       </NivaarButton>
-                    ) : null}
+                    ) : (
+                      <NivaarBadge tone="neutral" icon="mic">
+                        Voice Note Disabled
+                      </NivaarBadge>
+                    )}
                   </div>
+
+                  {!onVoiceNoteClick ? (
+                    <p
+                      className={[styles.labelMd, styles.mutedText].join(" ")}
+                      style={{ margin: 0, fontWeight: 400 }}
+                    >
+                      {voiceNoteNotice}
+                    </p>
+                  ) : null}
 
                   <NivaarLanguageSelector
                     value={language}
@@ -494,24 +574,45 @@ export function NivaarReportIssue({
                 </span>
                 <div className={styles.stackXs} style={{ flex: 1 }}>
                   <h2 className={[styles.titleLg, styles.cocoaText].join(" ")} style={{ margin: 0 }}>
-                    Possible Match Within 50m
+                    Possible Match Within ~100m
                   </h2>
                   <p className={[styles.bodyMd, styles.mutedText].join(" ")} style={{ margin: 0 }}>
-                    Nearby issue matching is pending integration. Ward reviewers can compare submitted reports.
+                    {duplicateSummaryText}
                   </p>
                 </div>
               </div>
+
+              {duplicateFeedback ? (
+                <NivaarAlert
+                  tone={duplicateFeedback.tone}
+                  title={duplicateFeedback.title}
+                  description={duplicateFeedback.description}
+                  action={
+                    duplicateFeedback.actionLabel && duplicateFeedback.actionHref ? (
+                      <NivaarLinkButton
+                        href={duplicateFeedback.actionHref}
+                        variant="secondary"
+                      >
+                        {duplicateFeedback.actionLabel}
+                      </NivaarLinkButton>
+                    ) : undefined
+                  }
+                />
+              ) : null}
 
               {duplicateMatches.length === 0 ? (
                 <p
                   className={[styles.bodyMd, styles.mutedText, styles.dividerTop].join(" ")}
                   style={{ margin: 0 }}
                 >
-                  Duplicate checking is unavailable for this submission.
+                  {duplicateEmptyText}
                 </p>
               ) : (
                 <ul className={styles.dividerList}>
-                  {duplicateMatches.map((match) => (
+                  {duplicateMatches.map((match) => {
+                    const isConfirmed = confirmedDuplicateIds.includes(match.id);
+                    const isBusy = confirmingDuplicateId === match.id;
+                    return (
                     <li key={match.id} className={styles.dividerListItem}>
                       <div className={styles.rowBetweenWrap}>
                         <NivaarBadge
@@ -544,24 +645,38 @@ export function NivaarReportIssue({
                       <div>
                         {onConfirmDuplicate ? (
                           <NivaarButton
-                            variant="secondary"
+                            variant={isConfirmed ? "primary" : "secondary"}
+                            aria-pressed={isConfirmed}
+                            disabled={isBusy || isConfirmed}
                             onClick={() => onConfirmDuplicate(match.id)}
-                            leadingIcon={<NivaarIcon name="how_to_vote" size={18} />}
+                            leadingIcon={
+                              <NivaarIcon
+                                name={isConfirmed ? "check_circle" : "how_to_vote"}
+                                size={18}
+                              />
+                            }
                           >
-                            <span>Confirm Issue</span>
+                            <span>
+                              {isBusy
+                                ? "Confirming..."
+                                : isConfirmed
+                                  ? "Confirmed Existing Issue"
+                                  : "Confirm Existing Issue"}
+                            </span>
                           </NivaarButton>
                         ) : (
                           <Link
                             href={match.href}
                             className={[styles.inlineActionLink, styles.focusRing].join(" ")}
                           >
-                            <span>Confirm Issue</span>
+                            <span>Confirm Existing Issue</span>
                             <NivaarIcon name="arrow_forward" size={16} />
                           </Link>
                         )}
                       </div>
                     </li>
-                  ))}
+                    );
+                  })}
                 </ul>
               )}
             </NivaarCardBody>

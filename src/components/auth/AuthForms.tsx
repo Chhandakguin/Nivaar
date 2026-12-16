@@ -12,6 +12,18 @@ import {
 
 const INITIAL_STATE: AuthActionState = { status: "idle", message: "" };
 
+const INPUT_CLASS =
+  "min-h-12 w-full rounded-[10px] border border-[#826C63] bg-cream px-3.5 py-2.5 text-base text-cocoa focus-visible:outline-2 focus-visible:outline-cocoa focus-visible:outline-offset-2";
+
+const LINK_CLASS =
+  "inline-flex min-h-11 items-center font-medium text-link underline underline-offset-4";
+
+const TOGGLE_BTN_CLASS =
+  "inline-flex min-h-11 items-center px-2 text-xs font-medium text-link underline underline-offset-4";
+
+const SUBMIT_BTN_CLASS =
+  "min-h-12 w-full rounded-[10px] bg-cocoa px-4 py-3 text-base font-medium text-cream hover:bg-cocoa/90 disabled:opacity-60";
+
 function StatusBanner({ state }: { state: AuthActionState }) {
   if (state.status === "idle" || !state.message) {
     return null;
@@ -23,8 +35,8 @@ function StatusBanner({ state }: { state: AuthActionState }) {
       aria-live={isError ? "assertive" : "polite"}
       className={`rounded-lg border px-4 py-3 text-sm font-medium ${
         isError
-          ? "border-danger/40 bg-danger/10 text-danger"
-          : "border-success/40 bg-success/10 text-success"
+          ? "border-[#B91C1C] bg-[#FFEDEA] text-[#93000B]"
+          : "border-[#166534] bg-[#E2F7E7] text-[#003918]"
       }`}
     >
       <span aria-hidden="true">{isError ? "⚠ " : "✓ "}</span>
@@ -54,7 +66,7 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
           spellCheck={false}
           required
           enterKeyHint="next"
-          className="min-h-12 w-full rounded-[10px] border border-cocoa/35 bg-cream px-3.5 py-2.5 text-base text-cocoa"
+          className={INPUT_CLASS}
         />
       </div>
 
@@ -68,7 +80,7 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
             aria-pressed={showPassword}
             aria-controls="login-password"
             onClick={() => setShowPassword((prev) => !prev)}
-            className="min-h-8 px-2 text-xs font-medium text-link underline underline-offset-4"
+            className={TOGGLE_BTN_CLASS}
           >
             {showPassword ? "Hide password" : "Show password"}
           </button>
@@ -80,23 +92,23 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
           autoComplete="current-password"
           required
           enterKeyHint="done"
-          className="min-h-12 w-full rounded-[10px] border border-cocoa/35 bg-cream px-3.5 py-2.5 text-base text-cocoa"
+          className={INPUT_CLASS}
         />
       </div>
 
       <button
         type="submit"
         disabled={pending}
-        className="min-h-12 w-full rounded-[10px] bg-cocoa px-4 py-3 text-base font-medium text-cream hover:bg-cocoa/90 disabled:opacity-60"
+        className={SUBMIT_BTN_CLASS}
       >
         {pending ? "Signing in..." : "Sign in"}
       </button>
 
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-sm">
-        <Link href="/auth/forgot-password" className="font-medium text-link underline underline-offset-4">
+        <Link href="/auth/forgot-password" className={LINK_CLASS}>
           Forgot password?
         </Link>
-        <Link href="/auth/signup" className="font-medium text-link underline underline-offset-4">
+        <Link href="/auth/signup" className={LINK_CLASS}>
           Create account
         </Link>
       </div>
@@ -124,7 +136,7 @@ export function SignupForm() {
           maxLength={120}
           required
           enterKeyHint="next"
-          className="min-h-12 w-full rounded-[10px] border border-cocoa/35 bg-cream px-3.5 py-2.5 text-base text-cocoa"
+          className={INPUT_CLASS}
         />
       </div>
 
@@ -140,7 +152,7 @@ export function SignupForm() {
           spellCheck={false}
           required
           enterKeyHint="next"
-          className="min-h-12 w-full rounded-[10px] border border-cocoa/35 bg-cream px-3.5 py-2.5 text-base text-cocoa"
+          className={INPUT_CLASS}
         />
       </div>
 
@@ -154,12 +166,12 @@ export function SignupForm() {
             aria-pressed={showPassword}
             aria-controls="signup-password"
             onClick={() => setShowPassword((prev) => !prev)}
-            className="min-h-8 px-2 text-xs font-medium text-link underline underline-offset-4"
+            className={TOGGLE_BTN_CLASS}
           >
             {showPassword ? "Hide password" : "Show password"}
           </button>
         </div>
-        <p id="signup-password-hint" className="text-xs text-cocoa/80">
+        <p id="signup-password-hint" className="text-xs text-[#5E453B]">
           Minimum 8 characters. Email verification is required before first sign-in.
         </p>
         <input
@@ -171,21 +183,21 @@ export function SignupForm() {
           aria-describedby="signup-password-hint"
           required
           enterKeyHint="done"
-          className="min-h-12 w-full rounded-[10px] border border-cocoa/35 bg-cream px-3.5 py-2.5 text-base text-cocoa"
+          className={INPUT_CLASS}
         />
       </div>
 
       <button
         type="submit"
         disabled={pending}
-        className="min-h-12 w-full rounded-[10px] bg-cocoa px-4 py-3 text-base font-medium text-cream hover:bg-cocoa/90 disabled:opacity-60"
+        className={SUBMIT_BTN_CLASS}
       >
         {pending ? "Creating account..." : "Create citizen account"}
       </button>
 
-      <p className="text-sm text-cocoa/85">
-        Already verified?{" "}
-        <Link href="/auth/login" className="font-medium text-link underline underline-offset-4">
+      <p className="flex flex-wrap items-center gap-1.5 text-sm text-[#5E453B]">
+        <span>Already verified?</span>
+        <Link href="/auth/login" className={LINK_CLASS}>
           Sign in
         </Link>
       </p>
@@ -212,20 +224,20 @@ export function ForgotPasswordForm() {
           spellCheck={false}
           required
           enterKeyHint="done"
-          className="min-h-12 w-full rounded-[10px] border border-cocoa/35 bg-cream px-3.5 py-2.5 text-base text-cocoa"
+          className={INPUT_CLASS}
         />
       </div>
 
       <button
         type="submit"
         disabled={pending}
-        className="min-h-12 w-full rounded-[10px] bg-cocoa px-4 py-3 text-base font-medium text-cream hover:bg-cocoa/90 disabled:opacity-60"
+        className={SUBMIT_BTN_CLASS}
       >
         {pending ? "Sending recovery link..." : "Send recovery link"}
       </button>
 
-      <p className="text-sm text-cocoa/85">
-        <Link href="/auth/login" className="font-medium text-link underline underline-offset-4">
+      <p className="text-sm text-[#5E453B]">
+        <Link href="/auth/login" className={LINK_CLASS}>
           Back to sign in
         </Link>
       </p>
@@ -251,12 +263,12 @@ export function ResetPasswordForm() {
             aria-pressed={showPassword}
             aria-controls="new-password"
             onClick={() => setShowPassword((prev) => !prev)}
-            className="min-h-8 px-2 text-xs font-medium text-link underline underline-offset-4"
+            className={TOGGLE_BTN_CLASS}
           >
             {showPassword ? "Hide password" : "Show password"}
           </button>
         </div>
-        <p id="new-password-hint" className="text-xs text-cocoa/80">
+        <p id="new-password-hint" className="text-xs text-[#5E453B]">
           Minimum 8 characters.
         </p>
         <input
@@ -268,18 +280,17 @@ export function ResetPasswordForm() {
           aria-describedby="new-password-hint"
           required
           enterKeyHint="done"
-          className="min-h-12 w-full rounded-[10px] border border-cocoa/35 bg-cream px-3.5 py-2.5 text-base text-cocoa"
+          className={INPUT_CLASS}
         />
       </div>
 
       <button
         type="submit"
         disabled={pending}
-        className="min-h-12 w-full rounded-[10px] bg-cocoa px-4 py-3 text-base font-medium text-cream hover:bg-cocoa/90 disabled:opacity-60"
+        className={SUBMIT_BTN_CLASS}
       >
         {pending ? "Updating password..." : "Update password"}
       </button>
     </form>
   );
 }
-

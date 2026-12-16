@@ -8,6 +8,7 @@ import {
   type NivaarEvidenceSignal,
   type NivaarProgressStep,
 } from "@/components/nivaar";
+import styles from "@/components/nivaar/nivaar.module.css";
 import { getOptionalAuthSession } from "@/lib/auth/session";
 import {
   fetchPublicTicketById,
@@ -47,23 +48,21 @@ export default async function TicketDetailsPage({
         />
         <main
           id="nivaar-main-content"
-          style={{
-            flex: "1 1 auto",
-            maxWidth: "1280px",
-            width: "100%",
-            marginInline: "auto",
-            padding: "2rem 1rem",
-          }}
+          className={[styles.container, styles.pageMain].join(" ")}
         >
-          <NivaarCard as="section" variant="elevated">
-            <NivaarCardBody style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-              <h1 style={{ margin: 0, fontSize: "1.5rem", fontWeight: 700 }}>
+          <NivaarCard as="section" variant="elevated" className="border-t-4 border-t-sky">
+            <NivaarCardBody className={styles.stackMd}>
+              <h1
+                className={[styles.headlineMd, styles.cocoaText].join(" ")}
+                style={{ margin: 0 }}
+              >
                 Ticket record not found
               </h1>
-              <p style={{ margin: 0 }}>
-                No sanitized public projection exists for identifier <code>{id}</code>.
+              <p className={[styles.bodyMd, styles.mutedText].join(" ")} style={{ margin: 0 }}>
+                No sanitized public projection exists for identifier{" "}
+                <code className="break-all font-mono text-cocoa">{id}</code>.
               </p>
-              <div>
+              <div className="pt-1">
                 <NivaarLinkButton href="/citizen" variant="primary">
                   Back to Nearby Issues
                 </NivaarLinkButton>
@@ -71,14 +70,7 @@ export default async function TicketDetailsPage({
             </NivaarCardBody>
           </NivaarCard>
         </main>
-        <NivaarFooter
-          homeHref="/"
-          links={[
-            { label: "Home", href: "/" },
-            { label: "Nearby Issues", href: "/citizen" },
-            { label: "Report an Issue", href: "/report" },
-          ]}
-        />
+        <NivaarFooter homeHref="/" />
       </NivaarSurface>
     );
   }
