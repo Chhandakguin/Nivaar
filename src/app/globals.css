@@ -1,0 +1,37 @@
+@import "tailwindcss";
+
+:root {
+  --nivaar-sky: #6089C9;
+  --nivaar-cream: #F7ECE6;
+  --nivaar-cocoa: #462E25;
+  --background: var(--nivaar-cream);
+  --foreground: var(--nivaar-cocoa);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-sky: var(--nivaar-sky);
+  --color-cream: var(--nivaar-cream);
+  --color-cocoa: var(--nivaar-cocoa);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+}
+
+:where(a:any-link, button, [tabindex]):focus-visible {
+  outline: 3px solid var(--nivaar-sky);
+  outline-offset: 3px;
+}
+
+@media (forced-colors: active) {
+  :where(a:any-link, button, [tabindex]):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
