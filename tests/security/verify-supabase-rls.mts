@@ -33,6 +33,7 @@ const REQUIRED_MIGRATIONS = [
   "supabase/migrations/20261216000300_private_storage_evidence.sql",
   "supabase/migrations/20261216000400_trusted_ward_provisioning_and_invariants.sql",
   "supabase/migrations/20261216000500_service_role_grants.sql",
+  "supabase/migrations/20261216000600_fix_evidence_select_returning_rls.sql",
   "supabase/seed.sql",
 ];
 
