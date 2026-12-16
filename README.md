@@ -1,73 +1,54 @@
-# Nivaar
+# Nivaar — Buildathon PS-6
 
-**Nivaar** is an evidence-backed civic issue triage and municipal resolution platform built for **Buildathon PS-6** on a `₹0` budget.
+Nivaar is a ₹0 civic issue reporting prototype. PS-6 asks for photo, GPS and note intake, danger-first classification, duplicate and fake-photo checks, a public map, and ward resolution. This candidate implements a narrower working slice.
 
-## Problem Statement (PS-6)
+Citizens can sign in, submit a photo with location and text, view reports and ticket details, and use a community feed. Intake stores evidence privately and publishes a sanitized ticket projection. Groq vision is optional; uncertain classifications require manual review. Active ward officers can see their ward queue. Supabase row-level security guards cross-ward access. The schema includes ticket lifecycle, SLA and closure rules, though a complete closure workflow has not been verified.
 
-Buildathon **PS-6** addresses fragmented civic issue reporting and slow municipal accountability by combining citizen intake with deterministic triage, duplicate consolidation, evidence integrity checks, and auditable resolution:
+## Architecture and stack
 
-- **Multimodal Intake:** Citizen reports combining photo, GPS coordinates, and multilingual text or voice notes.
-- **Danger-First Classification:** Issue categorization and severity prioritization with deterministic escalation for danger-to-life hazards.
-- **Duplicate Clustering & Confirmation:** Grouping nearby reports of the same issue (~50m with visual/text similarity) while keeping distinct issues separate and preserving all original reports and evidence.
-- **Evidence Integrity:** Reused/downloaded-photo defense using hashes, EXIF/GPS consistency checks, and online exact-match verification without blocking urgent reports.
-- **Ward-Scoped Resolution & Dual Verification:** Ward officer queues, SLA timers, same-site proof-of-fix inspection (officer verification stops the administrative SLA), and independent citizen confirmation or dispute review.
+```mermaid
+flowchart LR
+ Citizen[Citizen browser] --> Next[Next.js App Router]
+ Officer[Officer browser] --> Next
+ Next --> Auth[Supabase Auth]
+ Next --> Intake[Report API and triage]
+ Intake --> Groq[Optional Groq vision]
+ Intake --> DB[(Supabase Postgres and RLS)]
+ Intake --> Storage[(Private Storage)]
+ DB --> Public[Sanitized projection]
+ Next --> Public
+```
 
-## Tech Stack (Foundation)
+Node.js 24, Next.js 16.5.2, React 19.3.1, TypeScript 5.9.3, Tailwind CSS 4.3.3, Supabase Auth/Postgres/Storage, optional Groq vision, ESLint 9.39.5. No map library is installed.
 
-- **Framework:** Next.js `16.5.2` (App Router, `src/` directory, `@/*` import alias)
-- **Language:** TypeScript `5.9.3`
-- **Styling:** Tailwind CSS `4.3.3` (`@tailwindcss/turbopack`)
-- **Linting:** ESLint `9.39.5` (`eslint-config-next`)
-- **Runtime:** Target Node.js 24 LTS (`engines.node: >=24.0.0`, `@types/node@24.19.5`); locally verified on Node.js `v26.13.1` with `npm.cmd` `11.5.2` (Node 24 LTS runtime execution not yet independently tested locally)
+## Setup
 
-### Approved Brand Palette
+Install Node 24; run `npm ci` (PowerShell: `npm.cmd ci`). Copy `.env.example` to `.env.local`. Set the public app and Supabase URL and anon key; keep `SUPABASE_SERVICE_ROLE_KEY` and optional `GROQ_API_KEY` server-side only. Apply `supabase/migrations/` in filename order through migration `0008`, then run `supabase/seed.sql` for synthetic demo wards and SLA policies. Configure Supabase Auth redirects/providers for the local origin. Run `npm run dev`; verify with `npm run lint`, `npm run typecheck`, `npm run build`.
 
-- **Sky Blue:** `#6089C9`
-- **Warm Cream:** `#F7ECE6`
-- **Deep Cocoa:** `#462E25`
+Provision officers only from a trusted administrator through `admin_provision_ward_membership` with a server-held service role credential. Confirm identity and ward before granting access. Never permit a browser user to select an officer role or expose the service credential.
 
-## Setup Instructions
+## Coverage at candidate `b858f481ff0be340e3b7ae7a099f8d72f1fa5838`
 
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/Chhandakguin/Nivaar.git
-   cd Nivaar
-   ```
+| Requirement | Status | Evidence and limit |
+|---|---|---|
+| M01 photo, GPS, note or voice | Partially verified | Photo, synthetic GPS, text and persistence passed; voice and broad language support unverified. |
+| M02 classification and severity | Partially verified | Triage tests passed; real-photo accuracy not established. |
+| M03 duplicate merge | Not completed | Duplicate detection unavailable. |
+| M04 fake-photo defense | Not completed | Reuse and downloaded-photo detection unavailable. |
+| M05 public map, ward dashboard | Partially verified | Ward queue, sanitized projection and RLS verified; map incomplete. |
+| M06 SLA, status, before/after closure | Implemented but unverified | Schema and UI elements exist; full workflow unverified. |
+| S01 officer proof of fix | Implemented but unverified | Same-site proof verification unestablished. |
+| S02 hotspot prediction | Not completed | No predictive accuracy established. |
+| S03 citizen trust | Not completed | No validated scoring. |
 
-2. **Install dependencies**
-   ```bash
-   npm ci
-   ```
-   *(On Windows PowerShell where `npm.ps1` is blocked by execution policy, use `npm.cmd ci`.)*
+Dual citizen verification and proactive duplicate prevention remain incomplete.
 
-3. **Configure environment placeholders**
-   ```bash
-   cp .env.example .env.local
-   ```
-   Populate Supabase, Groq, Gnani, and SerpApi credentials in `.env.local` only as corresponding modules are implemented. Never commit `.env*` files other than `.env.example`.
+## Test record and limitations
 
-4. **Run the development server**
-   ```bash
-   npm run dev
-   ```
-   Open [http://localhost:3000](http://localhost:3000) in your browser.
+Private Phase 3.4 evidence at `b858f48` records auth **16/16** and civic **8/8** on Node 24, live RLS/security **42/42**, and earlier intake **11/11** (not rerun in Phase 3.4). A browser submission with a historical photograph and synthetic demo location persisted a report and private evidence, appeared in the citizen feed and sanitized public projection, and reached the authorized officer queue. It does not establish current incident truth or classification accuracy. The older deployed foundation is not proof that this final candidate is deployed.
 
-5. **Validation commands**
-   ```bash
-   npm run lint
-   npm run typecheck
-   npm run build
-   ```
+Historical test image: [“Potholes (1 November 2026).jpg”](https://commons.wikimedia.org/wiki/File:Potholes_(1_November_2026).jpg), Sbb1413, CC BY-SA 3.0. Its source location differed from the deliberate synthetic pin.
 
-## Implementation Status (Phases 1–7)
+Ambiguous network failures may leave orphan private uploads. Future work includes reconciliation, duplicate clustering, evidence integrity, a real public map, complete closure and dispute flows, language evaluation, and held-out classification benchmarks. Demo wards and SLA policies are not official municipal data. No universal language support, reliable fake-photo detection, predictive accuracy, or production readiness is claimed.
 
-- **Phase 1 — Feasibility & UI Handover:** Conditional pass (OAuth/SMTP, Gnani/Groq, SerpApi smoke tests and Stitch design system baseline completed; no application code).
-- **Phase 2 — Foundation (In Progress):**
-  - **Task 2.1 (Completed):** Repository scaffold, Next.js App Router + TypeScript + Tailwind CSS + ESLint setup, pinned dependencies and `package-lock.json`, minimal palette-aligned homepage, `.gitignore`, and `.env.example`.
-  - **Remaining Phase 2 Gates (Pending):** Supabase schema migrations, RLS and ward-scoped permissions, private Storage, Google OAuth & verified email/password auth, and early HTTPS deployment.
-- **Phases 3–7 (Not Yet Implemented):**
-  - **Phase 3:** Core report intake (camera/GPS/voice/classification), persisted tickets, public map, and citizen feed.
-  - **Phase 4:** Duplicate suggestions, confirmations, multimodal merge, and durable evidence verification (SerpApi/EXIF/pHash).
-  - **Phase 5:** Ward officer queue, emergency/SLA timers, assignment, same-site proof of fix, and dual verification/dispute.
-  - **Phase 6:** Historical hotspot baseline, reviewed citizen trust, and responsive polish.
-  - **Phase 7:** Independent verification, benchmarks, final deployment, and presentation rehearsal.
+The prototype targets ₹0 with eligible free tiers. Municipal SaaS is an **unvalidated business hypothesis** without measured willingness to pay or a deployment cost model.
