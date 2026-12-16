@@ -12,12 +12,14 @@
    - Creates the private `evidence-originals` bucket (`public = false`, 10 MiB limit) and RLS policies on `storage.objects` restricting uploads to `<auth.uid()>/...` and reads to owners or active ward officers.
 4. `supabase/migrations/20261216000400_trusted_ward_provisioning_and_invariants.sql`
    - Enforces immutability on `reports`/`evidence`, ticket status lifecycle transitions, and creates `public.admin_provision_ward_membership(...)` executable only by `service_role`.
-5. `supabase/seed.sql`
+5. `supabase/migrations/20261216000500_service_role_grants.sql`
+   - Restores explicit `service_role` privileges across all 19 Nivaar tables, `public_tickets`, sequences, and `private`/`public` functions without granting anything extra to `anon` or `authenticated`.
+6. `supabase/seed.sql`
    - Inserts idempotent `DEMO_WARD_A`, `DEMO_WARD_B`, and prototype `sla_policies` reference rows.
 
 ## Applying & Verifying Against Your Linked Supabase Project
 
-1. Apply migrations `0001` through `0004` and `supabase/seed.sql` using either:
+1. Apply migrations `0001` through `0005` and `supabase/seed.sql` using either:
    - Supabase CLI (`supabase link --project-ref <ref>` then `supabase db push` + `supabase db execute` for `seed.sql`), **or**
    - The Supabase Dashboard **SQL Editor** on the existing `Nivaar` project.
 2. Populate `.env.local` (never committed) from `.env.example` with `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`.
