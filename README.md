@@ -1,73 +1,109 @@
-# Nivaar
+# Nivaar — Buildathon PS-6 Civic Issue Resolution Platform
 
-**Nivaar** is an evidence-backed civic issue triage and municipal resolution platform built for **Buildathon PS-6** on a `₹0` budget.
+Nivaar is a `₹0`-budget civic hazard reporting and ward resolution web application built for Buildathon PS-6. Citizens submit geotagged photographs and issue descriptions (English, Hindi, or Bengali workflow labels), confirm existing public ward complaints to prevent duplicate noise, and track public ticket progress, while authorized municipal ward officers triage queues, inspect private evidence, assign crews, and record fresh on-site repair proof before closure.
 
-## Problem Statement (PS-6)
+## Architecture & Tech Stack
 
-Buildathon **PS-6** addresses fragmented civic issue reporting and slow municipal accountability by combining citizen intake with deterministic triage, duplicate consolidation, evidence integrity checks, and auditable resolution:
+```mermaid
+flowchart LR
+  Citizen["Citizen Browser"] --> Next["Next.js 16 App Router"]
+  Officer["Ward Officer Browser"] --> Next
+  Next --> Auth["Supabase Auth (Email, Google OAuth, Recovery)"]
+  Next --> Intake["/api/reports & Triage"]
+  Intake --> Groq["Optional Groq Vision Adapter"]
+  Intake --> DB[("Supabase Postgres + RLS & Triggers")]
+  Next --> Confirm["/api/tickets/[id]/confirm & Officer RPCs"]
+  Confirm --> DB
+  Intake --> Storage[("Private Storage: evidence-originals")]
+  Officer --> Signed["Short-Lived Signed URL Inspection (120s)"]
+  Signed --> Storage
+  DB --> PublicView["Sanitized Projection: public_tickets"]
+  Next --> PublicView
+```
 
-- **Multimodal Intake:** Citizen reports combining photo, GPS coordinates, and multilingual text or voice notes.
-- **Danger-First Classification:** Issue categorization and severity prioritization with deterministic escalation for danger-to-life hazards.
-- **Duplicate Clustering & Confirmation:** Grouping nearby reports of the same issue (~50m with visual/text similarity) while keeping distinct issues separate and preserving all original reports and evidence.
-- **Evidence Integrity:** Reused/downloaded-photo defense using hashes, EXIF/GPS consistency checks, and online exact-match verification without blocking urgent reports.
-- **Ward-Scoped Resolution & Dual Verification:** Ward officer queues, SLA timers, same-site proof-of-fix inspection (officer verification stops the administrative SLA), and independent citizen confirmation or dispute review.
+- **Runtime & Frontend**: Node.js `>=24`, Next.js `16.5.2` (App Router, Turbopack), React `19.3.1`, TypeScript `5.9.3`, Tailwind CSS `4.3.3`, ESLint `9.39.5`
+- **Backend & Security**: `@supabase/ssr 0.12.7`, `@supabase/supabase-js 2.120.1` (Supabase Auth, PostgreSQL RLS policies, `security_invoker` `public_tickets` view, private `evidence-originals` Storage bucket, transactional `SECURITY DEFINER` RPCs)
+- **Triage**: Deterministic validation & emergency severity rules with optional server-side Groq vision classification (`manual_review` fallback when disabled or uncertain)
+- **Design Tokens**: 60/30/10 palette (`#6089C9` Sky, `#F7ECE6` Warm Cream, `#462E25` Espresso Cocoa) with system/local font fallbacks (zero build-time external Google Font requests)
 
-## Tech Stack (Foundation)
+## Local Setup
 
-- **Framework:** Next.js `16.5.2` (App Router, `src/` directory, `@/*` import alias)
-- **Language:** TypeScript `5.9.3`
-- **Styling:** Tailwind CSS `4.3.3` (`@tailwindcss/turbopack`)
-- **Linting:** ESLint `9.39.5` (`eslint-config-next`)
-- **Runtime:** Target Node.js 24 LTS (`engines.node: >=24.0.0`, `@types/node@24.19.5`); locally verified on Node.js `v26.13.1` with `npm.cmd` `11.5.2` (Node 24 LTS runtime execution not yet independently tested locally)
-
-### Approved Brand Palette
-
-- **Sky Blue:** `#6089C9`
-- **Warm Cream:** `#F7ECE6`
-- **Deep Cocoa:** `#462E25`
-
-## Setup Instructions
-
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/Chhandakguin/Nivaar.git
-   cd Nivaar
-   ```
-
-2. **Install dependencies**
+1. Install **Node.js >= 24** and install dependencies:
    ```bash
    npm ci
    ```
-   *(On Windows PowerShell where `npm.ps1` is blocked by execution policy, use `npm.cmd ci`.)*
-
-3. **Configure environment placeholders**
-   ```bash
-   cp .env.example .env.local
-   ```
-   Populate Supabase, Groq, Gnani, and SerpApi credentials in `.env.local` only as corresponding modules are implemented. Never commit `.env*` files other than `.env.example`.
-
-4. **Run the development server**
-   ```bash
-   npm run dev
-   ```
-   Open [http://localhost:3000](http://localhost:3000) in your browser.
-
-5. **Validation commands**
+2. Copy `.env.example` to `.env.local` and configure local values (never commit `.env.local`):
+   - `NEXT_PUBLIC_APP_URL` (for local development: `http://localhost:3000`)
+   - `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `SUPABASE_SERVICE_ROLE_KEY` (server-side only; never exposed to browser clients)
+   - Optional `GROQ_API_KEY` (server-side only; omit to route intake to `manual_review`)
+3. Apply SQL migrations in filename order from `supabase/migrations/` (`20261216000100` through `20261216000800_fix_citizen_report_role_guard.sql`), then apply `supabase/seed.sql` for synthetic demo wards and SLA policies.
+4. Configure Supabase Auth site/redirect URLs (`/auth/confirm`, `/auth/callback`) for your app origin.
+5. Provision ward officers strictly through trusted server credentials calling `public.admin_provision_ward_membership` — self-registration never grants officer privileges.
+6. Verify and start locally:
    ```bash
    npm run lint
    npm run typecheck
    npm run build
+   npm run dev
    ```
 
-## Implementation Status (Phases 1–7)
+> **Note**: `resolveTrustedOrigin(request)` reads `NEXT_PUBLIC_APP_URL` (inlined by Next.js at build time), so production or staging builds must be compiled with the runtime origin `NEXT_PUBLIC_APP_URL` set.
 
-- **Phase 1 — Feasibility & UI Handover:** Conditional pass (OAuth/SMTP, Gnani/Groq, SerpApi smoke tests and Stitch design system baseline completed; no application code).
-- **Phase 2 — Foundation (In Progress):**
-  - **Task 2.1 (Completed):** Repository scaffold, Next.js App Router + TypeScript + Tailwind CSS + ESLint setup, pinned dependencies and `package-lock.json`, minimal palette-aligned homepage, `.gitignore`, and `.env.example`.
-  - **Remaining Phase 2 Gates (Pending):** Supabase schema migrations, RLS and ward-scoped permissions, private Storage, Google OAuth & verified email/password auth, and early HTTPS deployment.
-- **Phases 3–7 (Not Yet Implemented):**
-  - **Phase 3:** Core report intake (camera/GPS/voice/classification), persisted tickets, public map, and citizen feed.
-  - **Phase 4:** Duplicate suggestions, confirmations, multimodal merge, and durable evidence verification (SerpApi/EXIF/pHash).
-  - **Phase 5:** Ward officer queue, emergency/SLA timers, assignment, same-site proof of fix, and dual verification/dispute.
-  - **Phase 6:** Historical hotspot baseline, reviewed citizen trust, and responsive polish.
-  - **Phase 7:** Independent verification, benchmarks, final deployment, and presentation rehearsal.
+## Key Routes
+
+- `/` — Citizen landing page and navigation entry points
+- `/auth/login`, `/auth/signup`, `/auth/forgot-password`, `/auth/reset-password`, `/profile` — Cookie-backed Supabase authentication, email confirmation, password recovery, Google OAuth, and RLS profile management
+- `/citizen` — Public ward issue feed with ward/category/status filtering and real `ticket_confirmations` toggles
+- `/map` — Sanitized `public_tickets` ward map (spatial coordinate plot + accessible table fallback, ward/severity/category filters)
+- `/report` — Geotagged issue intake (`POST /api/reports`), ward selector, browser GPS retry & permission-recovery guidance, and same-ward `public_tickets` proximity match confirmation
+- `/tickets/[id]` — Ticket lifecycle summary, duplicate confirmation toggle, and eligible-participant `closure_feedback` controls
+- `/officer`, `/officer/complaints`, `/officer/evidence`, `/officer/proof-of-fix` — Active `ward_memberships`-gated ward Command Centre (with `403 · Access Restricted` guard for non-officers), assignment & status transitions, short-lived private signed evidence review, and fresh-camera Proof of Fix closure workflow
+- `/legal` — Privacy, terms, cookies, accessibility, and civic pilot contact disclosures
+
+## PS-6 Requirement Coverage
+
+| Requirement | Status | Verified Implementation & Honest Scope |
+|---|---|---|
+| **M01** Photo, GPS, note / voice | **Partially verified** | Citizen upload, magic-byte MIME verification, geolocation intake (`POST /api/reports`), retry/permission recovery UI, and language metadata (`en`/`hi`/`bn`) verified; voice-to-text UI displays an honest unavailable notice (speech pipeline not enabled). |
+| **M02** Danger-first classification & severity | **Partially verified** | Deterministic hazard triage unit tests (`8/8`) and `manual_review` fallback verified; optional Groq vision adapter unit-tested, real-photo classification accuracy on held-out field datasets not benchmarked. |
+| **M03** Duplicate confirmation & detection | **Partially verified** | Real authenticated duplicate confirm/unconfirm persistence (`ticket_confirmations` + automatic projection count trigger) verified across `/citizen`, `/map`, `/tickets/[id]`, and same-ward `/report` proximity lookup; automatic perceptual image deduplication remains future work. |
+| **M04** Private evidence & integrity defense | **Partially verified** | Uploader-prefix path binding, SHA-256 digest checks, immutable `reports`/`evidence` triggers, private `evidence-originals` Storage, and 120s officer signed URLs verified; EXIF/AI-generated image authenticity detection remains incomplete. |
+| **M05** Public map & ward officer dashboard | **Verified** | Sanitized `public_tickets` map (`/map` spatial grid + accessible table) and ward-scoped `/officer` Command Centre & `/officer/complaints` verified; no third-party map tile SDK is used. |
+| **M06** SLA, status & before/after closure | **Verified** | Transactional RPC lifecycle (`officer_transition_ticket`, `officer_create_closure_draft`, `officer_verify_ticket_closure`, `officer_reopen_ticket`), `assignments`, immutable `status_history`, and `/officer/proof-of-fix` verified end-to-end; closure requires fresh `officer_camera` private Storage evidence. |
+| **S01** Officer proof of fix | **Partially verified** | Fresh repair photo upload + on-site confirmation checklist + separate `closure_feedback` RLS checks work; automated geometric/visual same-site matching is not active. |
+| **S02** Hotspot prediction | **Not completed** | Schema table (`hotspot_observations`) exists; predictive modeling and evaluation not implemented. |
+| **S03** Citizen trust scoring | **Not completed** | Schema table (`trust_events`) exists; live automated reputation scoring not implemented. |
+
+## Screenshots
+
+| Landing (`1440px`) | Auth Login (`390px`) |
+|---|---|
+| ![Nivaar Landing Page 1440px](docs/screenshots/landing-1440.png) | ![Nivaar Auth Login 390px](docs/screenshots/auth-390.png) |
+
+| Public Map (`390px`) | Officer Proof of Fix (`1440px`) |
+|---|---|
+| ![Nivaar Public Map 390px](docs/screenshots/map-390.png) | ![Nivaar Officer Proof of Fix 1440px](docs/screenshots/officer-proof-1440.png) |
+
+## Verification Evidence (`release/final-candidate`)
+
+All checks below ran cleanly after integrating Phase 3 (`b858f48`) and Swarm Frontend (`41a6fe7`) on `release/final-candidate`:
+
+- `npm run lint` (`eslint`): **exit 0**
+- `npm run typecheck` (`next typegen && tsc --noEmit`): **exit 0**
+- `npm run build` (`next build`, Turbopack): **exit 0** (11/11 static pages + dynamic/API routes; zero build-time font network fetches)
+- `node --test tests/civic/intake.test.mjs tests/civic/triage/triage.test.mjs tests/civic/vision/vision.test.mjs`: **8 passed, 0 failed**
+- `node --env-file=.env.local tests/integration/check-intake-rpc.mjs`: **`RPC_PREFLIGHT_CODE=22023`** (migration 0008 verified active)
+- `node --env-file=.env.local tests/integration/report-intake.mts`: **11 passed, 0 failed** (atomic ticket/report/evidence creation, idempotent replay, mismatch rejection, Storage RLS)
+- `node --env-file=.env.local tests/integration/report-route.mts`: **4 passed, 0 failed** (live `POST /api/reports` origin denial, persistence, idempotent replay, orphan upload cleanup)
+- `node --env-file=.env.local tests/auth/verify-auth-flows.mts`: **16 passed, 0 failed** (auth redirects, OTP confirm, password recovery, profile persistence, citizen 403 / active officer 200 separation, global sign-out)
+- `node --env-file=.env.local tests/security/verify-supabase-rls.mts`: **42 passed, 0 failed** (anon/cross-ward/inactive-officer blocks, immutability triggers, closure preconditions)
+- Combined Playwright browser E2E (`verify_release_e2e.py` against `next start`): verified live `/report` UI submission (`HTTP 201`) -> `/map` visibility -> `/officer/complaints` assignment (`HTTP 200`, status `assigned`) -> `/officer/evidence` private signed image render -> `/officer/proof-of-fix` repair closure (`HTTP 200`, status `officer_verified`) with `0` console/page errors and full fixture cleanup (`cleanup_remaining_tickets: 0`). Multi-viewport audit across `360px`, `390px`, `768px`, and `1440px` confirmed `0px` horizontal overflow, single `72px` mobile `<header>`, `10.78:1` active officer mobile nav contrast, and `>= 4.23:1` control borders.
+
+## Known Limitations
+
+- **Voice transcription & fake-photo heuristics**: Not active in this release; `/report` presents honest unavailable copy for voice notes rather than simulating transcription.
+- **Synthetic demo data**: Seeded wards (`supabase/seed.sql`) and SLA durations are synthetic test fixtures, not official municipal boundaries or SLAs.
+- **Submission origin & GPS requirements**: `POST /api/reports` rejects submissions without valid GPS coordinates inside the selected ward bounding box or matching build-time `NEXT_PUBLIC_APP_URL`.
+- **Minor compact touch targets**: Ticket card/table title `<a>` links render at `20px–24px` vertical box height on `/citizen` and `/map`, and inner visual `<input type="checkbox">` squares measure `20x20px` inside `>=44px` clickable label rows.
+- **Sustainability hypothesis**: Targets `₹0` eligible free-tier hosting; municipal SaaS pricing and operational cost modeling remain **unvalidated hypotheses**.
