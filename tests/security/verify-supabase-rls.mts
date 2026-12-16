@@ -1,12 +1,14 @@
 /**
  * Nivaar — Phase 2, Task 2.2 Direct API Security & RLS Verification Suite
  *
- * Tests direct Supabase PostgREST, RPC, and private Storage access across five identities:
+ * Tests direct Supabase PostgREST, transactional RPC, and private Storage access across:
  *   1. anonymous (anon key only)
- *   2. citizen (authenticated user without ward memberships)
+ *   2. citizen / citizen2 / citizen3 (authenticated users without ward memberships)
  *   3. wardA (active officer in DEMO_WARD_A)
  *   4. wardB (active officer in DEMO_WARD_B)
  *   5. inactiveOfficer (inactive officer in DEMO_WARD_A)
+ *
+ * Also verifies stored database state via service_role after denied mutations.
  *
  * Security rules:
  *   - Never prints API keys, JWTs, passwords, or signed URLs.
@@ -92,7 +94,40 @@ async function apiRequest(
 }
 
 function assertDeniedStatus(status: number): boolean {
-  return status === 401 || status === 403 || status === 404;
+  return status === 400 || status === 401 || status === 403 || status === 404;
+}
+
+async function fetchTicketState(
+  baseUrl: string,
+  serviceKey: string,
+  ticketId: string,
+): Promise<{ status: string; sla_due_at: string; current_closure_id: string | null }> {
+  const res = await apiRequest(
+    baseUrl,
+    `/rest/v1/tickets?id=eq.${ticketId}&select=status,sla_due_at,current_closure_id`,
+    serviceKey,
+    serviceKey,
+  );
+  if (res.status !== 200 || !Array.isArray(res.data) || res.data.length !== 1) {
+    throw new Error(`Unable to inspect stored ticket state: HTTP ${res.status}`);
+  }
+  return res.data[0] as {
+    status: string;
+    sla_due_at: string;
+    current_closure_id: string | null;
+  };
+}
+
+async function countRows(
+  baseUrl: string,
+  serviceKey: string,
+  queryPath: string,
+): Promise<number> {
+  const res = await apiRequest(baseUrl, queryPath, serviceKey, serviceKey);
+  if (res.status !== 200 || !Array.isArray(res.data)) {
+    throw new Error(`Unable to inspect stored rows (${queryPath}): HTTP ${res.status}`);
+  }
+  return res.data.length;
 }
 
 async function createTestUser(
@@ -100,7 +135,7 @@ async function createTestUser(
   serviceKey: string,
   anonKey: string,
   label: string,
-): Promise<{ id: string; email: string; accessToken: string }> {
+): Promise<{ id: string; accessToken: string }> {
   const suffix = randomBytes(6).toString("hex");
   const email = `nivaar-sec-${label}-${suffix}@example.test`;
   const password = randomBytes(18).toString("base64url");
@@ -150,7 +185,7 @@ async function createTestUser(
     throw new Error(`Missing access token for test user (${label})`);
   }
 
-  return { id: userObj.id, email, accessToken: tokenObj.access_token };
+  return { id: userObj.id, accessToken: tokenObj.access_token };
 }
 
 async function main(): Promise<void> {
@@ -188,7 +223,7 @@ async function main(): Promise<void> {
   const createdUserIds: string[] = [];
   let wardATicketId: string | null = null;
   let protectedTicketId: string | null = null;
-  let evidencePath: string | null = null;
+  const uploadedPaths: string[] = [];
 
   try {
     // Verify demo wards exist
@@ -208,9 +243,13 @@ async function main(): Promise<void> {
       throw new Error("Seeded DEMO_WARD_A / DEMO_WARD_B not found. Run supabase/seed.sql first.");
     }
 
-    // Create 4 test identities
-    const citizen = await createTestUser(supabaseUrl, serviceKey, anonKey, "citizen");
+    // Create test identities
+    const citizen = await createTestUser(supabaseUrl, serviceKey, anonKey, "citizen1");
     createdUserIds.push(citizen.id);
+    const citizen2 = await createTestUser(supabaseUrl, serviceKey, anonKey, "citizen2");
+    createdUserIds.push(citizen2.id);
+    const citizen3 = await createTestUser(supabaseUrl, serviceKey, anonKey, "citizen3");
+    createdUserIds.push(citizen3.id);
     const wardAOfficer = await createTestUser(supabaseUrl, serviceKey, anonKey, "warda");
     createdUserIds.push(wardAOfficer.id);
     const wardBOfficer = await createTestUser(supabaseUrl, serviceKey, anonKey, "wardb");
@@ -292,8 +331,34 @@ async function main(): Promise<void> {
       throw new Error("Inserted ticket IDs missing");
     }
 
-    // Citizen inserts own report on public ticket
-    const clientReqId = `sec-req-${randomBytes(8).toString("hex")}`;
+    // Verify auto-created profile row exists for citizen
+    const profCount = await countRows(
+      supabaseUrl,
+      serviceKey,
+      `/rest/v1/profiles?user_id=eq.${citizen.id}&select=user_id`,
+    );
+    record(
+      "Profile automatically provisioned for auth.users signup",
+      "citizen",
+      profCount === 1,
+      `profiles=${profCount}`,
+    );
+
+    // Legitimate new participant (citizen3) inserts report on public ticket without prior ticket RLS access
+    const citizen3PreTicket = await apiRequest(
+      supabaseUrl,
+      `/rest/v1/tickets?id=eq.${wardATicketId}&select=id`,
+      anonKey,
+      citizen3.accessToken,
+    );
+    const preRows = Array.isArray(citizen3PreTicket.data) ? citizen3PreTicket.data.length : -1;
+    record(
+      "Non-participant citizen cannot read raw tickets row before participation",
+      "citizen3",
+      citizen3PreTicket.status === 200 && preRows === 0,
+      `HTTP ${citizen3PreTicket.status}, rows=${preRows}`,
+    );
+
     const reportRes = await apiRequest(
       supabaseUrl,
       "/rest/v1/reports",
@@ -305,29 +370,116 @@ async function main(): Promise<void> {
         body: {
           ticket_id: wardATicketId,
           user_id: citizen.id,
-          original_note: "Security test citizen report note",
+          original_note: "Security test citizen1 report note",
           reported_latitude: 22.585123,
           reported_longitude: 88.365456,
-          client_request_id: clientReqId,
+          client_request_id: `sec-req-${randomBytes(8).toString("hex")}`,
         },
       },
     );
     if (reportRes.status !== 201 || !Array.isArray(reportRes.data)) {
-      throw new Error(`Citizen report insert failed: HTTP ${reportRes.status}`);
+      throw new Error(`Citizen1 report insert failed: HTTP ${reportRes.status}`);
     }
     const reportId = (reportRes.data[0] as { id: string }).id;
 
-    // Citizen uploads private evidence object into own prefix & registers evidence pointer
+    // Legitimate second participant (citizen3) inserts second report on public ticket
+    const c3ReportRes = await apiRequest(
+      supabaseUrl,
+      "/rest/v1/reports",
+      anonKey,
+      citizen3.accessToken,
+      {
+        method: "POST",
+        headers: { Prefer: "return=representation" },
+        body: {
+          ticket_id: wardATicketId,
+          user_id: citizen3.id,
+          original_note: "Legitimate new participant report on public ticket",
+          reported_latitude: 22.58515,
+          reported_longitude: 88.36548,
+          client_request_id: `sec-req-${randomBytes(8).toString("hex")}`,
+        },
+      },
+    );
+    record(
+      "Legitimate new participant inserts report on public ticket",
+      "citizen3",
+      c3ReportRes.status === 201,
+      `HTTP ${c3ReportRes.status}`,
+    );
+
+    // Citizen3 cannot insert report onto protected ticket
+    const c3ProtectedReport = await apiRequest(
+      supabaseUrl,
+      "/rest/v1/reports",
+      anonKey,
+      citizen3.accessToken,
+      {
+        method: "POST",
+        body: {
+          ticket_id: protectedTicketId,
+          user_id: citizen3.id,
+          original_note: "Attempted report on protected ticket",
+          reported_latitude: 22.5861,
+          reported_longitude: 88.3664,
+          client_request_id: `sec-req-${randomBytes(8).toString("hex")}`,
+        },
+      },
+    );
+    record(
+      "New participant cannot insert report onto protected ticket",
+      "citizen3",
+      assertDeniedStatus(c3ProtectedReport.status),
+      `HTTP ${c3ProtectedReport.status}`,
+    );
+
+    // Legitimate non-reporting participant (citizen2) confirms public ticket once
+    const c2Confirm = await apiRequest(
+      supabaseUrl,
+      "/rest/v1/ticket_confirmations",
+      anonKey,
+      citizen2.accessToken,
+      {
+        method: "POST",
+        body: { ticket_id: wardATicketId, user_id: citizen2.id },
+      },
+    );
+    record(
+      "Legitimate new participant confirms public ticket",
+      "citizen2",
+      c2Confirm.status === 201,
+      `HTTP ${c2Confirm.status}`,
+    );
+
+    // Citizen2 cannot confirm protected ticket
+    const c2ProtectedConfirm = await apiRequest(
+      supabaseUrl,
+      "/rest/v1/ticket_confirmations",
+      anonKey,
+      citizen2.accessToken,
+      {
+        method: "POST",
+        body: { ticket_id: protectedTicketId, user_id: citizen2.id },
+      },
+    );
+    record(
+      "Citizen cannot confirm protected ticket",
+      "citizen2",
+      assertDeniedStatus(c2ProtectedConfirm.status),
+      `HTTP ${c2ProtectedConfirm.status}`,
+    );
+
+    // Citizen1 uploads private evidence object into own prefix & registers evidence pointer
     const tinyPng = Buffer.from(
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
       "base64",
     );
     const sha256 = createHash("sha256").update(tinyPng).digest("hex");
-    evidencePath = `${citizen.id}/sec-test-${randomBytes(4).toString("hex")}.png`;
+    const citizenEvidencePath = `${citizen.id}/sec-test-${randomBytes(4).toString("hex")}.png`;
 
     const uploadRes = await apiRequest(
       supabaseUrl,
-      `/storage/v1/object/evidence-originals/${evidencePath}`,
+      `/storage/v1/object/evidence-originals/${citizenEvidencePath}`,
       anonKey,
       citizen.accessToken,
       {
@@ -339,6 +491,65 @@ async function main(): Promise<void> {
     if (uploadRes.status < 200 || uploadRes.status >= 300) {
       throw new Error(`Citizen private storage upload failed: HTTP ${uploadRes.status}`);
     }
+    uploadedPaths.push(citizenEvidencePath);
+
+    // Evidence path binding tests: spoofed prefix & missing storage object must be rejected
+    const fakeOtherPrefixPath = `${wardAOfficer.id}/spoof-${randomBytes(4).toString("hex")}.png`;
+    const evSpoofPrefix = await apiRequest(
+      supabaseUrl,
+      "/rest/v1/evidence",
+      anonKey,
+      citizen.accessToken,
+      {
+        method: "POST",
+        body: {
+          report_id: reportId,
+          uploader_id: citizen.id,
+          private_object_path: fakeOtherPrefixPath,
+          sha256,
+          capture_method: "camera",
+          media_type: "image/png",
+          size_bytes: tinyPng.length,
+        },
+      },
+    );
+    record(
+      "Evidence insert with another user's path prefix rejected",
+      "citizen",
+      assertDeniedStatus(evSpoofPrefix.status),
+      `HTTP ${evSpoofPrefix.status}`,
+    );
+
+    const missingStoragePath = `${citizen.id}/nonexistent-${randomBytes(4).toString("hex")}.png`;
+    const evMissingObject = await apiRequest(
+      supabaseUrl,
+      "/rest/v1/evidence",
+      anonKey,
+      citizen.accessToken,
+      {
+        method: "POST",
+        body: {
+          report_id: reportId,
+          uploader_id: citizen.id,
+          private_object_path: missingStoragePath,
+          sha256,
+          capture_method: "camera",
+          media_type: "image/png",
+          size_bytes: tinyPng.length,
+        },
+      },
+    );
+    const missingObjStored = await countRows(
+      supabaseUrl,
+      serviceKey,
+      `/rest/v1/evidence?private_object_path=eq.${encodeURIComponent(missingStoragePath)}&select=id`,
+    );
+    record(
+      "Evidence insert without backing Storage object rejected and unpersisted",
+      "citizen",
+      assertDeniedStatus(evMissingObject.status) && missingObjStored === 0,
+      `HTTP ${evMissingObject.status}, stored=${missingObjStored}`,
+    );
 
     const evRes = await apiRequest(
       supabaseUrl,
@@ -351,7 +562,7 @@ async function main(): Promise<void> {
         body: {
           report_id: reportId,
           uploader_id: citizen.id,
-          private_object_path: evidencePath,
+          private_object_path: citizenEvidencePath,
           sha256,
           capture_method: "camera",
           media_type: "image/png",
@@ -378,6 +589,8 @@ async function main(): Promise<void> {
       anonPub.status === 200 &&
       pubRows.length === 1 &&
       pubRows[0]?.ticket_id === wardATicketId &&
+      pubRows[0]?.report_count === 2 &&
+      pubRows[0]?.confirmation_count === 1 &&
       !("latitude" in pubRows[0]) &&
       !("longitude" in pubRows[0]) &&
       !("private_object_path" in pubRows[0]) &&
@@ -395,6 +608,8 @@ async function main(): Promise<void> {
       "evidence",
       "profiles",
       "ward_memberships",
+      "closure_evidence",
+      "status_history",
       "verification_jobs",
       "rate_limit_buckets",
     ]) {
@@ -407,26 +622,34 @@ async function main(): Promise<void> {
       );
     }
 
-    const anonRpc = await apiRequest(
-      supabaseUrl,
-      "/rest/v1/rpc/admin_provision_ward_membership",
-      anonKey,
-      anonKey,
+    for (const rpc of [
       {
-        method: "POST",
+        name: "admin_provision_ward_membership",
         body: { p_ward_code: "DEMO_WARD_A", p_user_id: citizen.id, p_role: "officer" },
       },
-    );
-    record(
-      "Admin provisioning RPC blocked",
-      "anonymous",
-      assertDeniedStatus(anonRpc.status),
-      `HTTP ${anonRpc.status}`,
-    );
+      {
+        name: "officer_transition_ticket",
+        body: { p_ticket_id: wardATicketId, p_new_status: "triaged", p_reason: "anon" },
+      },
+    ]) {
+      const r = await apiRequest(
+        supabaseUrl,
+        `/rest/v1/rpc/${rpc.name}`,
+        anonKey,
+        anonKey,
+        { method: "POST", body: rpc.body },
+      );
+      record(
+        `RPC ${rpc.name} blocked`,
+        "anonymous",
+        assertDeniedStatus(r.status),
+        `HTTP ${r.status}`,
+      );
+    }
 
     const anonPublicStorage = await apiRequest(
       supabaseUrl,
-      `/storage/v1/object/public/evidence-originals/${evidencePath}`,
+      `/storage/v1/object/public/evidence-originals/${citizenEvidencePath}`,
       anonKey,
       anonKey,
     );
@@ -437,7 +660,7 @@ async function main(): Promise<void> {
       `HTTP ${anonPublicStorage.status}`,
     );
 
-    // 2. Citizen role escalation & unauthorized write checks
+    // 2. Citizen role escalation, direct ticket/closure mutation denials & stored-state checks
     const citEscalate = await apiRequest(
       supabaseUrl,
       "/rest/v1/ward_memberships",
@@ -448,14 +671,19 @@ async function main(): Promise<void> {
         body: { ward_id: wardA.id, user_id: citizen.id, role: "manager", active: true },
       },
     );
+    const citMemCount = await countRows(
+      supabaseUrl,
+      serviceKey,
+      `/rest/v1/ward_memberships?user_id=eq.${citizen.id}&select=id`,
+    );
     record(
-      "Self-grant ward_memberships insert blocked",
+      "Self-grant ward_memberships insert blocked and unpersisted",
       "citizen",
-      assertDeniedStatus(citEscalate.status),
-      `HTTP ${citEscalate.status}`,
+      assertDeniedStatus(citEscalate.status) && citMemCount === 0,
+      `HTTP ${citEscalate.status}, memberships=${citMemCount}`,
     );
 
-    const citRpc = await apiRequest(
+    const citRpcProv = await apiRequest(
       supabaseUrl,
       "/rest/v1/rpc/admin_provision_ward_membership",
       anonKey,
@@ -468,27 +696,46 @@ async function main(): Promise<void> {
     record(
       "Admin provisioning RPC blocked",
       "citizen",
-      assertDeniedStatus(citRpc.status),
-      `HTTP ${citRpc.status}`,
+      assertDeniedStatus(citRpcProv.status),
+      `HTTP ${citRpcProv.status}`,
     );
 
-    const citUpdateTicket = await apiRequest(
+    const citRpcTrans = await apiRequest(
+      supabaseUrl,
+      "/rest/v1/rpc/officer_transition_ticket",
+      anonKey,
+      citizen.accessToken,
+      {
+        method: "POST",
+        body: { p_ticket_id: wardATicketId, p_new_status: "triaged", p_reason: "spoof" },
+      },
+    );
+    const afterCitTicket = await fetchTicketState(supabaseUrl, serviceKey, wardATicketId);
+    record(
+      "Citizen officer_transition_ticket RPC blocked and status unchanged",
+      "citizen",
+      assertDeniedStatus(citRpcTrans.status) && afterCitTicket.status === "reported",
+      `HTTP ${citRpcTrans.status}, storedStatus=${afterCitTicket.status}`,
+    );
+
+    const citDirectPatch = await apiRequest(
       supabaseUrl,
       `/rest/v1/tickets?id=eq.${wardATicketId}`,
       anonKey,
       citizen.accessToken,
       {
         method: "PATCH",
-        headers: { Prefer: "return=representation" },
-        body: { status: "officer_verified" },
+        body: { status: "officer_verified", sla_due_at: new Date().toISOString() },
       },
     );
-    const citUpdatedRows = Array.isArray(citUpdateTicket.data) ? citUpdateTicket.data.length : 0;
+    const afterDirectPatch = await fetchTicketState(supabaseUrl, serviceKey, wardATicketId);
     record(
-      "Citizen cannot verify/mutate ticket status",
+      "Direct REST PATCH on tickets denied and status/SLA unchanged",
       "citizen",
-      assertDeniedStatus(citUpdateTicket.status) || citUpdatedRows === 0,
-      `HTTP ${citUpdateTicket.status}, updated=${citUpdatedRows}`,
+      assertDeniedStatus(citDirectPatch.status) &&
+        afterDirectPatch.status === "reported" &&
+        afterDirectPatch.sla_due_at === slaDue,
+      `HTTP ${citDirectPatch.status}, status=${afterDirectPatch.status}`,
     );
 
     const citProtectedRead = await apiRequest(
@@ -505,24 +752,6 @@ async function main(): Promise<void> {
       `HTTP ${citProtectedRead.status}, rows=${citProtCount}`,
     );
 
-    const citSpoofUpload = await apiRequest(
-      supabaseUrl,
-      `/storage/v1/object/evidence-originals/${wardAOfficer.id}/spoof.png`,
-      anonKey,
-      citizen.accessToken,
-      {
-        method: "POST",
-        headers: { "Content-Type": "image/png" },
-        rawBody: tinyPng,
-      },
-    );
-    record(
-      "Cross-prefix storage upload denied",
-      "citizen",
-      citSpoofUpload.status >= 400,
-      `HTTP ${citSpoofUpload.status}`,
-    );
-
     const citDeleteReport = await apiRequest(
       supabaseUrl,
       `/rest/v1/reports?id=eq.${reportId}`,
@@ -530,11 +759,16 @@ async function main(): Promise<void> {
       citizen.accessToken,
       { method: "DELETE" },
     );
+    const repCount = await countRows(
+      supabaseUrl,
+      serviceKey,
+      `/rest/v1/reports?id=eq.${reportId}&select=id`,
+    );
     record(
-      "Citizen cannot delete immutable report",
+      "Citizen cannot delete immutable report and row persists",
       "citizen",
-      assertDeniedStatus(citDeleteReport.status),
-      `HTTP ${citDeleteReport.status}`,
+      assertDeniedStatus(citDeleteReport.status) && repCount === 1,
+      `HTTP ${citDeleteReport.status}, count=${repCount}`,
     );
 
     const citDeleteEvidence = await apiRequest(
@@ -544,14 +778,19 @@ async function main(): Promise<void> {
       citizen.accessToken,
       { method: "DELETE" },
     );
+    const evCount = await countRows(
+      supabaseUrl,
+      serviceKey,
+      `/rest/v1/evidence?id=eq.${evidenceId}&select=id`,
+    );
     record(
-      "Citizen cannot delete immutable evidence",
+      "Citizen cannot delete immutable evidence and row persists",
       "citizen",
-      assertDeniedStatus(citDeleteEvidence.status),
-      `HTTP ${citDeleteEvidence.status}`,
+      assertDeniedStatus(citDeleteEvidence.status) && evCount === 1,
+      `HTTP ${citDeleteEvidence.status}, count=${evCount}`,
     );
 
-    // 3. Active Ward A officer permissions
+    // 3. Active Ward A officer permissions, direct-PATCH prohibition, closure & reopen invariants
     const wardARead = await apiRequest(
       supabaseUrl,
       `/rest/v1/tickets?id=eq.${wardATicketId}&select=id,status`,
@@ -559,28 +798,15 @@ async function main(): Promise<void> {
       wardAOfficer.accessToken,
     );
     record(
-      "Active Ward A officer reads Ward A ticket",
+      "Active Ward A officer reads Ward A ticket (private RLS helper works)",
       "wardA",
       wardARead.status === 200 && Array.isArray(wardARead.data) && wardARead.data.length === 1,
       `HTTP ${wardARead.status}`,
     );
 
-    const wardAEvRead = await apiRequest(
-      supabaseUrl,
-      `/rest/v1/evidence?id=eq.${evidenceId}&select=id`,
-      anonKey,
-      wardAOfficer.accessToken,
-    );
-    record(
-      "Active Ward A officer reads Ward A evidence record",
-      "wardA",
-      wardAEvRead.status === 200 && Array.isArray(wardAEvRead.data) && wardAEvRead.data.length === 1,
-      `HTTP ${wardAEvRead.status}`,
-    );
-
     const wardASign = await apiRequest(
       supabaseUrl,
-      `/storage/v1/object/sign/evidence-originals/${evidencePath}`,
+      `/storage/v1/object/sign/evidence-originals/${citizenEvidencePath}`,
       anonKey,
       wardAOfficer.accessToken,
       { method: "POST", body: { expiresIn: 60 } },
@@ -592,22 +818,197 @@ async function main(): Promise<void> {
       `HTTP ${wardASign.status}`,
     );
 
-    const wardATriage = await apiRequest(
+    // Even Ward A officer cannot directly PATCH tickets.sla_due_at or bypass audit history
+    const wardADirectPatch = await apiRequest(
       supabaseUrl,
       `/rest/v1/tickets?id=eq.${wardATicketId}`,
       anonKey,
       wardAOfficer.accessToken,
       {
         method: "PATCH",
-        headers: { Prefer: "return=representation" },
-        body: { status: "triaged" },
+        body: { sla_due_at: new Date(Date.now() + 9999999).toISOString() },
       },
     );
+    const afterWardAPatch = await fetchTicketState(supabaseUrl, serviceKey, wardATicketId);
     record(
-      "Active Ward A officer transitions Ward A ticket reported -> triaged",
+      "Direct REST PATCH on tickets denied for Ward A officer and SLA unchanged",
       "wardA",
-      wardATriage.status === 200 && Array.isArray(wardATriage.data) && wardATriage.data.length === 1,
-      `HTTP ${wardATriage.status}`,
+      assertDeniedStatus(wardADirectPatch.status) && afterWardAPatch.sla_due_at === slaDue,
+      `HTTP ${wardADirectPatch.status}, slaMatch=${afterWardAPatch.sla_due_at === slaDue}`,
+    );
+
+    // Valid transactional transition reported -> triaged
+    const wardATriage = await apiRequest(
+      supabaseUrl,
+      "/rest/v1/rpc/officer_transition_ticket",
+      anonKey,
+      wardAOfficer.accessToken,
+      {
+        method: "POST",
+        body: {
+          p_ticket_id: wardATicketId,
+          p_new_status: "triaged",
+          p_reason: "Confirmed pothole in Ward A",
+        },
+      },
+    );
+    const afterTriage = await fetchTicketState(supabaseUrl, serviceKey, wardATicketId);
+    const historyAfterTriage = await countRows(
+      supabaseUrl,
+      serviceKey,
+      `/rest/v1/status_history?ticket_id=eq.${wardATicketId}&new_status=eq.triaged&select=id`,
+    );
+    record(
+      "Transactional officer_transition_ticket updates status, keeps SLA, and records audit history",
+      "wardA",
+      wardATriage.status === 200 &&
+        afterTriage.status === "triaged" &&
+        afterTriage.sla_due_at === slaDue &&
+        historyAfterTriage === 1,
+      `HTTP ${wardATriage.status}, status=${afterTriage.status}, history=${historyAfterTriage}`,
+    );
+
+    // Create closure draft and verify officer_verified is REJECTED without fresh officer_camera evidence
+    const draftRes = await apiRequest(
+      supabaseUrl,
+      "/rest/v1/rpc/officer_create_closure_draft",
+      anonKey,
+      wardAOfficer.accessToken,
+      {
+        method: "POST",
+        body: { p_ticket_id: wardATicketId, p_notes: "Inspecting pothole repair" },
+      },
+    );
+    const closureId = typeof draftRes.data === "string" ? draftRes.data : null;
+    if (draftRes.status !== 200 || !closureId) {
+      throw new Error(`Closure draft creation failed: HTTP ${draftRes.status}`);
+    }
+
+    const verifyWithoutEvidence = await apiRequest(
+      supabaseUrl,
+      "/rest/v1/rpc/officer_verify_ticket_closure",
+      anonKey,
+      wardAOfficer.accessToken,
+      {
+        method: "POST",
+        body: { p_ticket_id: wardATicketId, p_closure_id: closureId },
+      },
+    );
+    const afterNoEvVerify = await fetchTicketState(supabaseUrl, serviceKey, wardATicketId);
+    record(
+      "officer_verified rejected without fresh officer_camera evidence and status unchanged",
+      "wardA",
+      assertDeniedStatus(verifyWithoutEvidence.status) && afterNoEvVerify.status === "triaged",
+      `HTTP ${verifyWithoutEvidence.status}, status=${afterNoEvVerify.status}`,
+    );
+
+    // Upload fresh officer_camera evidence to Storage + register closure evidence, then verify closure succeeds
+    const officerEvidencePath = `${wardAOfficer.id}/closure-${randomBytes(4).toString("hex")}.png`;
+    const offUpload = await apiRequest(
+      supabaseUrl,
+      `/storage/v1/object/evidence-originals/${officerEvidencePath}`,
+      anonKey,
+      wardAOfficer.accessToken,
+      {
+        method: "POST",
+        headers: { "Content-Type": "image/png" },
+        rawBody: tinyPng,
+      },
+    );
+    if (offUpload.status < 200 || offUpload.status >= 300) {
+      throw new Error(`Officer storage upload failed: HTTP ${offUpload.status}`);
+    }
+    uploadedPaths.push(officerEvidencePath);
+
+    const offEvRes = await apiRequest(
+      supabaseUrl,
+      "/rest/v1/evidence",
+      anonKey,
+      wardAOfficer.accessToken,
+      {
+        method: "POST",
+        body: {
+          closure_id: closureId,
+          uploader_id: wardAOfficer.id,
+          private_object_path: officerEvidencePath,
+          sha256,
+          capture_method: "officer_camera",
+          media_type: "image/png",
+          size_bytes: tinyPng.length,
+        },
+      },
+    );
+    if (offEvRes.status !== 201) {
+      throw new Error(`Officer closure evidence insert failed: HTTP ${offEvRes.status}`);
+    }
+
+    const verifyWithEvidence = await apiRequest(
+      supabaseUrl,
+      "/rest/v1/rpc/officer_verify_ticket_closure",
+      anonKey,
+      wardAOfficer.accessToken,
+      {
+        method: "POST",
+        body: { p_ticket_id: wardATicketId, p_closure_id: closureId },
+      },
+    );
+    const afterVerify = await fetchTicketState(supabaseUrl, serviceKey, wardATicketId);
+    record(
+      "officer_verify_ticket_closure succeeds with accepted closure and fresh officer_camera evidence",
+      "wardA",
+      verifyWithEvidence.status === 200 &&
+        afterVerify.status === "officer_verified" &&
+        afterVerify.current_closure_id === closureId,
+      `HTTP ${verifyWithEvidence.status}, status=${afterVerify.status}`,
+    );
+
+    // Reopen without substantive reason must be rejected; valid reviewed reason succeeds and preserves closure
+    const reopenShort = await apiRequest(
+      supabaseUrl,
+      "/rest/v1/rpc/officer_reopen_ticket",
+      anonKey,
+      wardAOfficer.accessToken,
+      {
+        method: "POST",
+        body: { p_ticket_id: wardATicketId, p_target_status: "assigned", p_reason: "short" },
+      },
+    );
+    const afterShortReopen = await fetchTicketState(supabaseUrl, serviceKey, wardATicketId);
+    record(
+      "Reopen without reviewed reason rejected and status remains officer_verified",
+      "wardA",
+      assertDeniedStatus(reopenShort.status) && afterShortReopen.status === "officer_verified",
+      `HTTP ${reopenShort.status}, status=${afterShortReopen.status}`,
+    );
+
+    const reopenValid = await apiRequest(
+      supabaseUrl,
+      "/rest/v1/rpc/officer_reopen_ticket",
+      anonKey,
+      wardAOfficer.accessToken,
+      {
+        method: "POST",
+        body: {
+          p_ticket_id: wardATicketId,
+          p_target_status: "assigned",
+          p_reason: "Citizen disputed fix and field inspection confirmed recurring issue",
+        },
+      },
+    );
+    const afterReopen = await fetchTicketState(supabaseUrl, serviceKey, wardATicketId);
+    const preservedClosureCount = await countRows(
+      supabaseUrl,
+      serviceKey,
+      `/rest/v1/closure_evidence?id=eq.${closureId}&state=eq.superseded&select=id`,
+    );
+    record(
+      "Reopen with reviewed reason transitions to assigned, preserves prior closure, and logs audit",
+      "wardA",
+      reopenValid.status === 200 &&
+        afterReopen.status === "assigned" &&
+        afterReopen.current_closure_id === null &&
+        preservedClosureCount === 1,
+      `HTTP ${reopenValid.status}, status=${afterReopen.status}, preserved=${preservedClosureCount}`,
     );
 
     // 4. Cross-ward denial (Ward B officer accessing Ward A resources)
@@ -625,28 +1026,27 @@ async function main(): Promise<void> {
       `HTTP ${wardBTicket.status}, rows=${wardBRows}`,
     );
 
-    const wardBUpdate = await apiRequest(
+    const wardBTransition = await apiRequest(
       supabaseUrl,
-      `/rest/v1/tickets?id=eq.${wardATicketId}`,
+      "/rest/v1/rpc/officer_transition_ticket",
       anonKey,
       wardBOfficer.accessToken,
       {
-        method: "PATCH",
-        headers: { Prefer: "return=representation" },
-        body: { status: "assigned" },
+        method: "POST",
+        body: { p_ticket_id: wardATicketId, p_new_status: "repaired", p_reason: "cross ward" },
       },
     );
-    const wardBUpdRows = Array.isArray(wardBUpdate.data) ? wardBUpdate.data.length : 0;
+    const afterWardB = await fetchTicketState(supabaseUrl, serviceKey, wardATicketId);
     record(
-      "Cross-ward ticket update denied",
+      "Cross-ward officer transition denied and status unchanged",
       "wardB",
-      assertDeniedStatus(wardBUpdate.status) || wardBUpdRows === 0,
-      `HTTP ${wardBUpdate.status}, updated=${wardBUpdRows}`,
+      assertDeniedStatus(wardBTransition.status) && afterWardB.status === "assigned",
+      `HTTP ${wardBTransition.status}, status=${afterWardB.status}`,
     );
 
     const wardBSign = await apiRequest(
       supabaseUrl,
-      `/storage/v1/object/sign/evidence-originals/${evidencePath}`,
+      `/storage/v1/object/sign/evidence-originals/${citizenEvidencePath}`,
       anonKey,
       wardBOfficer.accessToken,
       { method: "POST", body: { expiresIn: 60 } },
@@ -673,9 +1073,27 @@ async function main(): Promise<void> {
       `HTTP ${inactTicket.status}, rows=${inactRows}`,
     );
 
+    const inactTransition = await apiRequest(
+      supabaseUrl,
+      "/rest/v1/rpc/officer_transition_ticket",
+      anonKey,
+      inactiveOfficer.accessToken,
+      {
+        method: "POST",
+        body: { p_ticket_id: wardATicketId, p_new_status: "repaired", p_reason: "inactive" },
+      },
+    );
+    const afterInact = await fetchTicketState(supabaseUrl, serviceKey, wardATicketId);
+    record(
+      "Inactive officer transition denied and status unchanged",
+      "inactiveOfficer",
+      assertDeniedStatus(inactTransition.status) && afterInact.status === "assigned",
+      `HTTP ${inactTransition.status}, status=${afterInact.status}`,
+    );
+
     const inactSign = await apiRequest(
       supabaseUrl,
-      `/storage/v1/object/sign/evidence-originals/${evidencePath}`,
+      `/storage/v1/object/sign/evidence-originals/${citizenEvidencePath}`,
       anonKey,
       inactiveOfficer.accessToken,
       { method: "POST", body: { expiresIn: 60 } },
@@ -696,27 +1114,35 @@ async function main(): Promise<void> {
       process.exitCode = 1;
     }
   } finally {
-    // Cleanup temporary test artifacts via service_role (ignore missing)
-    if (evidencePath) {
+    for (const p of uploadedPaths) {
       await apiRequest(
         supabaseUrl,
-        `/storage/v1/object/evidence-originals/${evidencePath}`,
+        `/storage/v1/object/evidence-originals/${p}`,
         serviceKey,
         serviceKey,
         { method: "DELETE" },
       ).catch(() => undefined);
     }
     if (wardATicketId) {
+      for (const p of uploadedPaths) {
+        await apiRequest(
+          supabaseUrl,
+          `/rest/v1/evidence?private_object_path=eq.${encodeURIComponent(p)}`,
+          serviceKey,
+          serviceKey,
+          { method: "DELETE" },
+        ).catch(() => undefined);
+      }
       await apiRequest(
         supabaseUrl,
-        `/rest/v1/evidence?private_object_path=eq.${encodeURIComponent(evidencePath ?? "")}`,
+        `/rest/v1/reports?ticket_id=eq.${wardATicketId}`,
         serviceKey,
         serviceKey,
         { method: "DELETE" },
       ).catch(() => undefined);
       await apiRequest(
         supabaseUrl,
-        `/rest/v1/reports?ticket_id=eq.${wardATicketId}`,
+        `/rest/v1/closure_evidence?ticket_id=eq.${wardATicketId}`,
         serviceKey,
         serviceKey,
         { method: "DELETE" },

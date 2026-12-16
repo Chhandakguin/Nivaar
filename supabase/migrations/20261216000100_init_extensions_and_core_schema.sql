@@ -220,6 +220,10 @@ CREATE TABLE public.evidence (
   size_bytes bigint NOT NULL CHECK (size_bytes > 0),
   CONSTRAINT evidence_exactly_one_parent CHECK (
     ((report_id IS NOT NULL)::int + (closure_id IS NOT NULL)::int) = 1
+  ),
+  CONSTRAINT evidence_path_prefix_owner CHECK (
+    private_object_path LIKE (uploader_id::text || '/%')
+    AND position('..' IN private_object_path) = 0
   )
 );
 

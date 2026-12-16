@@ -1,12 +1,13 @@
--- Nivaar Phase 2, Task 2.2 — Migration 0002
+-- Nivaar Phase 2, Task 2.2 — Migration 0002 (Reviewed & Hardened)
 -- Deny-by-default grants, RLS on every exposed table, active ward-scoped helpers,
--- sanitized public ticket projections, and security_invoker public view.
+-- audited helper EXECUTE permissions, profile backfill, and sanitized public projections.
 
--- 1. Private helper schema (never exposed on PostgREST API)
+-- 1. Private helper schema (not exposed via PostgREST API schemas)
 CREATE SCHEMA IF NOT EXISTS private;
-REVOKE ALL ON SCHEMA private FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON SCHEMA private FROM PUBLIC, anon;
+GRANT USAGE ON SCHEMA private TO authenticated;
 
--- 2. Security-definer helper functions (pinned empty search_path, schema-qualified)
+-- 2. Read-only security-definer RLS predicate helpers (pinned search_path, schema-qualified)
 CREATE OR REPLACE FUNCTION private.is_active_ward_member(
   p_ward_id uuid,
   p_roles text[] DEFAULT ARRAY['officer', 'manager']
@@ -54,6 +55,65 @@ AS $$
         WHERE tc.ticket_id = p_ticket_id
           AND tc.user_id = (SELECT auth.uid())
       )
+    )
+  END;
+$$;
+
+CREATE OR REPLACE FUNCTION private.is_public_ticket(p_ticket_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT CASE
+    WHEN p_ticket_id IS NULL THEN false
+    ELSE EXISTS (
+      SELECT 1
+      FROM public.tickets t
+      WHERE t.id = p_ticket_id
+        AND t.visibility = 'public'
+    )
+  END;
+$$;
+
+CREATE OR REPLACE FUNCTION private.can_insert_report_on_ticket(p_ticket_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT CASE
+    WHEN p_ticket_id IS NULL OR (SELECT auth.uid()) IS NULL THEN false
+    ELSE EXISTS (
+      SELECT 1
+      FROM public.tickets t
+      WHERE t.id = p_ticket_id
+        AND (
+          t.visibility = 'public'
+          OR private.is_ticket_participant(t.id)
+          OR (t.ward_id IS NOT NULL AND private.is_active_ward_member(t.ward_id))
+        )
+    )
+  END;
+$$;
+
+CREATE OR REPLACE FUNCTION private.is_accepted_closure_for_participant(p_closure_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT CASE
+    WHEN p_closure_id IS NULL OR (SELECT auth.uid()) IS NULL THEN false
+    ELSE EXISTS (
+      SELECT 1
+      FROM public.closure_evidence ce
+      WHERE ce.id = p_closure_id
+        AND ce.state = 'accepted'
+        AND private.is_ticket_participant(ce.ticket_id)
     )
   END;
 $$;
@@ -125,9 +185,19 @@ AS $$
   END;
 $$;
 
+-- Audited EXECUTE permissions: grant read-only RLS predicates only to authenticated (never anon/PUBLIC)
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA private FROM PUBLIC, anon, authenticated;
 
--- 3. Automatic profile creation on auth.users signup (no role/trust columns)
+GRANT EXECUTE ON FUNCTION private.is_active_ward_member(uuid, text[]) TO authenticated;
+GRANT EXECUTE ON FUNCTION private.is_ticket_participant(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION private.is_public_ticket(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION private.can_insert_report_on_ticket(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION private.is_accepted_closure_for_participant(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION private.can_access_ticket_internal(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION private.can_access_evidence(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION private.can_access_evidence_path(text) TO authenticated;
+
+-- 3. Automatic profile creation + idempotent backfill for existing auth.users
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -156,6 +226,17 @@ CREATE TRIGGER on_auth_user_created
   AFTER INSERT ON auth.users
   FOR EACH ROW
   EXECUTE FUNCTION public.handle_new_user();
+
+INSERT INTO public.profiles (user_id, display_name)
+SELECT
+  u.id,
+  COALESCE(
+    LEFT(u.raw_user_meta_data ->> 'full_name', 120),
+    LEFT(u.raw_user_meta_data ->> 'name', 120),
+    ''
+  )
+FROM auth.users u
+ON CONFLICT (user_id) DO NOTHING;
 
 -- 4. Sanitized public ticket projection table (no PII, exact coords, or object paths)
 CREATE TABLE public.public_ticket_projections (
@@ -467,8 +548,8 @@ CREATE POLICY "Users read own ward memberships or ward managers inspect ward"
     OR (SELECT private.is_active_ward_member(ward_id, ARRAY['manager']))
   );
 
--- tickets (no anon access; ward-scoped officers + participating citizens read; ward officers update)
-GRANT SELECT, UPDATE ON public.tickets TO authenticated;
+-- tickets (READ ONLY via REST for ward members + participants; ALL mutations via transactional RPCs / service_role)
+GRANT SELECT ON public.tickets TO authenticated;
 
 CREATE POLICY "Ward members and ticket participants read tickets"
   ON public.tickets
@@ -476,20 +557,7 @@ CREATE POLICY "Ward members and ticket participants read tickets"
   TO authenticated
   USING ((SELECT private.can_access_ticket_internal(id)));
 
-CREATE POLICY "Active ward members update tickets in their ward"
-  ON public.tickets
-  FOR UPDATE
-  TO authenticated
-  USING (
-    ward_id IS NOT NULL
-    AND (SELECT private.is_active_ward_member(ward_id))
-  )
-  WITH CHECK (
-    ward_id IS NOT NULL
-    AND (SELECT private.is_active_ward_member(ward_id))
-  );
-
--- reports (immutable citizen submissions; author or active ward officer reads)
+-- reports (immutable citizen submissions; legitimate new participants allowed on public tickets)
 GRANT SELECT, INSERT ON public.reports TO authenticated;
 
 CREATE POLICY "Authors and active ward officers read reports"
@@ -513,18 +581,10 @@ CREATE POLICY "Authenticated users insert own reports"
   TO authenticated
   WITH CHECK (
     user_id = (SELECT auth.uid())
-    AND EXISTS (
-      SELECT 1
-      FROM public.tickets t
-      WHERE t.id = ticket_id
-        AND (
-          t.visibility = 'public'
-          OR (SELECT private.is_ticket_participant(t.id))
-        )
-    )
+    AND (SELECT private.can_insert_report_on_ticket(ticket_id))
   );
 
--- ticket_confirmations (one per user per public ticket)
+-- ticket_confirmations (one per user per public ticket; uses security_definer predicate so new participants work)
 GRANT SELECT, INSERT, DELETE ON public.ticket_confirmations TO authenticated;
 
 CREATE POLICY "Users read own confirmations or ward officers read ward confirmations"
@@ -548,12 +608,7 @@ CREATE POLICY "Authenticated users confirm public tickets once"
   TO authenticated
   WITH CHECK (
     user_id = (SELECT auth.uid())
-    AND EXISTS (
-      SELECT 1
-      FROM public.tickets t
-      WHERE t.id = ticket_id
-        AND t.visibility = 'public'
-    )
+    AND (SELECT private.is_public_ticket(ticket_id))
   );
 
 CREATE POLICY "Users can remove own confirmation"
@@ -562,32 +617,16 @@ CREATE POLICY "Users can remove own confirmation"
   TO authenticated
   USING (user_id = (SELECT auth.uid()));
 
--- closure_evidence (ward officers manage; ticket participants read accepted closures)
-GRANT SELECT, INSERT, UPDATE ON public.closure_evidence TO authenticated;
+-- closure_evidence (READ ONLY via REST; writes exclusively via transactional officer RPCs / service_role)
+GRANT SELECT ON public.closure_evidence TO authenticated;
 
 CREATE POLICY "Ward officers and eligible participants read closure evidence"
   ON public.closure_evidence
   FOR SELECT
   TO authenticated
   USING (
-    EXISTS (
-      SELECT 1
-      FROM public.tickets t
-      WHERE t.id = ticket_id
-        AND (
-          (t.ward_id IS NOT NULL AND (SELECT private.is_active_ward_member(t.ward_id)))
-          OR (state = 'accepted' AND (SELECT private.is_ticket_participant(t.id)))
-        )
-    )
-  );
-
-CREATE POLICY "Active ward officers insert closure evidence in own ward"
-  ON public.closure_evidence
-  FOR INSERT
-  TO authenticated
-  WITH CHECK (
-    officer_id = (SELECT auth.uid())
-    AND EXISTS (
+    (SELECT private.is_accepted_closure_for_participant(id))
+    OR EXISTS (
       SELECT 1
       FROM public.tickets t
       WHERE t.id = ticket_id
@@ -596,30 +635,7 @@ CREATE POLICY "Active ward officers insert closure evidence in own ward"
     )
   );
 
-CREATE POLICY "Active ward officers update closure evidence in own ward"
-  ON public.closure_evidence
-  FOR UPDATE
-  TO authenticated
-  USING (
-    EXISTS (
-      SELECT 1
-      FROM public.tickets t
-      WHERE t.id = ticket_id
-        AND t.ward_id IS NOT NULL
-        AND (SELECT private.is_active_ward_member(t.ward_id))
-    )
-  )
-  WITH CHECK (
-    EXISTS (
-      SELECT 1
-      FROM public.tickets t
-      WHERE t.id = ticket_id
-        AND t.ward_id IS NOT NULL
-        AND (SELECT private.is_active_ward_member(t.ward_id))
-    )
-  );
-
--- evidence (immutable pointers; uploader or active ward officer reads)
+-- evidence (immutable pointers; object path bound to uploader prefix and actual Storage object)
 GRANT SELECT, INSERT ON public.evidence TO authenticated;
 
 CREATE POLICY "Uploaders and active ward officers read evidence"
@@ -634,6 +650,8 @@ CREATE POLICY "Uploaders insert evidence linked to own report or ward closure"
   TO authenticated
   WITH CHECK (
     uploader_id = (SELECT auth.uid())
+    AND private_object_path LIKE ((SELECT auth.uid())::text || '/%')
+    AND position('..' IN private_object_path) = 0
     AND (
       (
         report_id IS NOT NULL
@@ -652,6 +670,7 @@ CREATE POLICY "Uploaders insert evidence linked to own report or ward closure"
           JOIN public.tickets t ON t.id = ce.ticket_id
           WHERE ce.id = closure_id
             AND ce.officer_id = (SELECT auth.uid())
+            AND ce.state = 'pending_evidence'
             AND t.ward_id IS NOT NULL
             AND (SELECT private.is_active_ward_member(t.ward_id))
         )
@@ -723,29 +742,14 @@ CREATE POLICY "Ward officers update assignments in own ward"
     )
   );
 
--- status_history (append-only; ward officers and participants read; ward officers append)
-GRANT SELECT, INSERT ON public.status_history TO authenticated;
+-- status_history (READ ONLY via REST; appended atomically by transactional officer RPCs / service_role)
+GRANT SELECT ON public.status_history TO authenticated;
 
 CREATE POLICY "Ward officers and ticket participants read status history"
   ON public.status_history
   FOR SELECT
   TO authenticated
   USING ((SELECT private.can_access_ticket_internal(ticket_id)));
-
-CREATE POLICY "Active ward officers append status history for own ward"
-  ON public.status_history
-  FOR INSERT
-  TO authenticated
-  WITH CHECK (
-    actor_id = (SELECT auth.uid())
-    AND EXISTS (
-      SELECT 1
-      FROM public.tickets t
-      WHERE t.id = ticket_id
-        AND t.ward_id IS NOT NULL
-        AND (SELECT private.is_active_ward_member(t.ward_id))
-    )
-  );
 
 -- capture_sessions (own sessions read-only; issued/consumed server-side)
 GRANT SELECT ON public.capture_sessions TO authenticated;
@@ -781,16 +785,10 @@ CREATE POLICY "Eligible ticket participants submit closure feedback"
   TO authenticated
   WITH CHECK (
     citizen_id = (SELECT auth.uid())
-    AND EXISTS (
-      SELECT 1
-      FROM public.closure_evidence ce
-      WHERE ce.id = closure_id
-        AND ce.state = 'accepted'
-        AND (SELECT private.is_ticket_participant(ce.ticket_id))
-    )
+    AND (SELECT private.is_accepted_closure_for_participant(closure_id))
   );
 
--- trust_events (own events or ward managers only; writes server-only)
+-- trust_events (own events read-only; writes server-only)
 GRANT SELECT ON public.trust_events TO authenticated;
 
 CREATE POLICY "Users read own trust events"
