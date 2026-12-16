@@ -20,6 +20,7 @@ export default async function ReportIssuePage() {
     <ReportIssueShell
       initialLanguage={normalizeLanguage(profile?.preferred_language)}
       defaultWardLabel={wards[0]?.label ?? "Municipal Ward"}
+      wards={wards}
       hasOfficerAccess={activeMemberships.length > 0}
     />
   );

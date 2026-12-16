@@ -24,7 +24,7 @@ import {
   type NivaarFooterLink,
   type NivaarNavItem,
 } from "./tokens";
-import type { NivaarAsyncFeedback, NivaarIssueSeverity } from "./types";
+import type { NivaarAsyncFeedback, NivaarIssueSeverity, NivaarWardOption } from "./types";
 import styles from "./nivaar.module.css";
 
 export interface NivaarIssueCategoryOption {
@@ -63,7 +63,10 @@ export interface NivaarReportIssueProps {
   photoPreviewUrl?: string | null;
   photoPreviewAlt?: string;
   onTakePhoto?: () => void;
-  onSelectFiles?: (files: FileList) => void;
+  onSelectFiles?: (files: FileList, method: 'camera' | 'gallery') => void;
+  wards?: readonly NivaarWardOption[];
+  selectedWardId?: string;
+  onWardChange?: (wardId: string) => void;
   gpsState?: NivaarGpsLockState;
   categories: readonly NivaarIssueCategoryOption[];
   selectedCategory: string;
@@ -101,6 +104,9 @@ export function NivaarReportIssue({
   photoPreviewAlt = "Captured civic issue preview",
   onTakePhoto,
   onSelectFiles,
+  wards = [],
+  selectedWardId,
+  onWardChange,
   gpsState = {
     status: "acquiring",
     addressLabel: "Waiting for GPS or manual street landmark",
@@ -277,7 +283,7 @@ export function NivaarReportIssue({
                       aria-label="Capture photo from camera"
                       onChange={(event) => {
                         if (event.target.files && event.target.files.length > 0) {
-                          onSelectFiles?.(event.target.files);
+                          onSelectFiles?.(event.target.files, 'camera');
                         }
                       }}
                     />
@@ -289,7 +295,7 @@ export function NivaarReportIssue({
                       aria-label="Upload photo from device"
                       onChange={(event) => {
                         if (event.target.files && event.target.files.length > 0) {
-                          onSelectFiles?.(event.target.files);
+                          onSelectFiles?.(event.target.files, 'gallery');
                         }
                       }}
                     />
@@ -370,6 +376,13 @@ export function NivaarReportIssue({
                       ) : null}
                     </div>
 
+                    <NivaarField label="Ward" required>
+                      {({ id, describedBy, invalid }) => (
+                        <NivaarSelect id={id} name="ward" required aria-describedby={describedBy} invalid={invalid} value={selectedWardId ?? ''} onChange={(event) => onWardChange?.(event.target.value)}>
+                          {wards.map((ward) => <option key={ward.id} value={ward.id}>{ward.label}</option>)}
+                        </NivaarSelect>
+                      )}
+                    </NivaarField>
                     <NivaarField label="Category & Severity" required>
                       {({ id, describedBy, invalid }) => (
                         <NivaarSelect
@@ -484,7 +497,7 @@ export function NivaarReportIssue({
                     Possible Match Within 50m
                   </h2>
                   <p className={[styles.bodyMd, styles.mutedText].join(" ")} style={{ margin: 0 }}>
-                    Matched by ~50m proximity, photo similarity, and keywords. Confirming an existing issue prevents duplicates.
+                    Nearby issue matching is pending integration. Ward reviewers can compare submitted reports.
                   </p>
                 </div>
               </div>
@@ -494,7 +507,7 @@ export function NivaarReportIssue({
                   className={[styles.bodyMd, styles.mutedText, styles.dividerTop].join(" ")}
                   style={{ margin: 0 }}
                 >
-                  No nearby duplicate reports detected yet for this location.
+                  Duplicate checking is unavailable for this submission.
                 </p>
               ) : (
                 <ul className={styles.dividerList}>
