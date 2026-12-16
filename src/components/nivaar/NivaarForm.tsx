@@ -4,10 +4,8 @@ import {
   useCallback,
   useId,
   useState,
-  type InputHTMLAttributes,
+  type ComponentPropsWithRef,
   type ReactNode,
-  type SelectHTMLAttributes,
-  type TextareaHTMLAttributes,
 } from "react";
 import { NivaarIcon, type NivaarIconName } from "./NivaarIcons";
 import styles from "./nivaar.module.css";
@@ -84,7 +82,7 @@ export function NivaarField({
 }
 
 export interface NivaarInputProps
-  extends Omit<InputHTMLAttributes<HTMLInputElement>, "size"> {
+  extends Omit<ComponentPropsWithRef<"input">, "size"> {
   leadingIcon?: NivaarIconName;
   subtleBorder?: boolean;
   controlSize?: "md" | "lg";
@@ -130,7 +128,7 @@ export function NivaarInput({
 }
 
 export interface NivaarSelectProps
-  extends Omit<SelectHTMLAttributes<HTMLSelectElement>, "size"> {
+  extends Omit<ComponentPropsWithRef<"select">, "size"> {
   leadingIcon?: NivaarIconName;
   subtleBorder?: boolean;
   controlSize?: "md" | "lg";
@@ -176,7 +174,7 @@ export function NivaarSelect({
 }
 
 export interface NivaarTextareaProps
-  extends TextareaHTMLAttributes<HTMLTextAreaElement> {
+  extends ComponentPropsWithRef<"textarea"> {
   language?: NivaarLanguageCode;
   subtleBorder?: boolean;
   invalid?: boolean;
@@ -214,7 +212,7 @@ export function NivaarTextarea({
 }
 
 export interface NivaarCheckboxProps
-  extends Omit<InputHTMLAttributes<HTMLInputElement>, "type"> {
+  extends Omit<ComponentPropsWithRef<"input">, "type"> {
   label: ReactNode;
   description?: string;
 }

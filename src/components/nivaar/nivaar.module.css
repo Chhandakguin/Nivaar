@@ -50,14 +50,12 @@
   --nivaar-ease-state: ease-out;
   --nivaar-ease-surface: cubic-bezier(0.2, 0, 0, 1);
 
-  --nivaar-font-display-family: var(--font-nivaar-display, "Playfair Display"), Georgia, serif;
-  --nivaar-font-sans-family: var(--font-nivaar-sans, "Plus Jakarta Sans"),
-    var(--font-nivaar-devanagari, "Noto Sans Devanagari"),
-    var(--font-nivaar-bengali, "Noto Sans Bengali"),
-    system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --nivaar-font-devanagari-family: var(--font-nivaar-devanagari, "Noto Sans Devanagari"),
+  --nivaar-font-display-family: "Playfair Display", Georgia, "Times New Roman", serif;
+  --nivaar-font-sans-family: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Noto Sans Devanagari", "Noto Sans Bengali", "Nirmala UI", sans-serif;
+  --nivaar-font-devanagari-family: "Noto Sans Devanagari", "Nirmala UI", "Kohinoor Devanagari",
     var(--nivaar-font-sans-family);
-  --nivaar-font-bengali-family: var(--font-nivaar-bengali, "Noto Sans Bengali"),
+  --nivaar-font-bengali-family: "Noto Sans Bengali", "Nirmala UI", "Kohinoor Bangla",
     var(--nivaar-font-sans-family);
 
   color: var(--nivaar-on-brand-sky);
@@ -1020,6 +1018,373 @@
   .navLink {
     transition: none;
   }
+}
+
+/* Shared Screen & Feature Layouts (Community Feed, Report Issue, Ticket Details, Officer Command Centre, Proof of Fix) */
+.pageMain {
+  flex: 1 1 auto;
+  padding-block: var(--nivaar-section);
+  display: flex;
+  flex-direction: column;
+  gap: var(--nivaar-gutter-xl);
+}
+
+.pageHeaderSplit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--nivaar-gutter-lg);
+  align-items: end;
+}
+
+@media (min-width: 1024px) {
+  .pageHeaderSplit {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+
+  .colSpan7 {
+    grid-column: span 7 / span 7;
+  }
+
+  .colSpan6 {
+    grid-column: span 6 / span 6;
+  }
+
+  .colSpan5 {
+    grid-column: span 5 / span 5;
+  }
+}
+
+.splitGrid12 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--nivaar-gutter-xl);
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .splitGrid12 {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+}
+
+.stackLg {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nivaar-gutter-lg);
+}
+
+.stackMd {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nivaar-gutter-md);
+}
+
+.stackSm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nivaar-gutter-sm);
+}
+
+.stackXs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nivaar-gutter-xs);
+}
+
+.rowBetweenWrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nivaar-gutter-sm);
+}
+
+.rowWrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nivaar-gutter-sm);
+}
+
+.gridTwoCol {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--nivaar-gutter-lg);
+}
+
+@media (min-width: 768px) {
+  .gridTwoCol {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.gridEqualTwo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--nivaar-gutter-sm);
+}
+
+.tabularNums {
+  font-variant-numeric: tabular-nums;
+}
+
+.mutedText {
+  color: var(--nivaar-text-muted);
+}
+
+.cocoaText {
+  color: var(--nivaar-brand-cocoa);
+}
+
+.successText {
+  color: var(--nivaar-status-success);
+}
+
+.warningText {
+  color: var(--nivaar-status-warning);
+}
+
+.criticalText {
+  color: var(--nivaar-status-critical);
+}
+
+.dividerTop {
+  padding-block-start: var(--nivaar-gutter-md);
+  border-block-start: 1px solid var(--nivaar-border-subtle);
+}
+
+.dividerList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.dividerList > li + li {
+  border-block-start: 1px solid var(--nivaar-border-subtle);
+}
+
+.dividerListItem {
+  padding-block: var(--nivaar-gutter-sm);
+  display: flex;
+  flex-direction: column;
+  gap: var(--nivaar-gutter-xs);
+}
+
+/* Community Feed */
+.filterToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nivaar-gutter-md);
+}
+
+.filterGroup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nivaar-gutter-sm);
+}
+
+.featuredIssueCard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 1024px) {
+  .featuredIssueCard {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+}
+
+.featuredMedia {
+  display: block;
+  inline-size: 100%;
+  block-size: 14rem;
+  object-fit: cover;
+}
+
+@media (min-width: 1024px) {
+  .featuredMedia {
+    block-size: 100%;
+    min-block-size: 18.75rem;
+  }
+}
+
+.cardMedia {
+  display: block;
+  inline-size: 100%;
+  block-size: 14rem;
+  object-fit: cover;
+}
+
+.photoPlaceholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--nivaar-gutter-xs);
+  inline-size: 100%;
+  min-block-size: 11rem;
+  border-radius: var(--nivaar-radius-button);
+  border: 1px dashed var(--nivaar-border-subtle);
+  background-color: rgba(96, 137, 201, 0.12);
+  color: var(--nivaar-text-muted);
+  padding: var(--nivaar-gutter-lg);
+  text-align: center;
+}
+
+.cardTitleLink {
+  color: var(--nivaar-brand-cocoa);
+  text-decoration: none;
+  border-radius: var(--nivaar-radius-badge);
+}
+
+.cardTitleLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.inlineActionLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nivaar-gutter-xs);
+  min-block-size: 44px;
+  padding-inline: 0.5rem;
+  border-radius: var(--nivaar-radius-button);
+  color: var(--nivaar-brand-cocoa);
+  font-weight: 600;
+  font-size: 0.875rem;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.breadcrumbLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nivaar-gutter-xs);
+  min-block-size: 44px;
+  inline-size: fit-content;
+  border-radius: var(--nivaar-radius-button);
+  color: var(--nivaar-on-brand-sky);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.breadcrumbLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Ticket Progress Timeline & Metrics */
+.metricsStrip4 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--nivaar-gutter-lg);
+}
+
+@media (min-width: 1024px) {
+  .metricsStrip4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.metricCell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nivaar-gutter-xs);
+}
+
+@media (min-width: 1024px) {
+  .metricsStrip4 > .metricCell + .metricCell {
+    border-inline-start: 1px solid var(--nivaar-border-subtle);
+    padding-inline-start: var(--nivaar-gutter-lg);
+  }
+}
+
+.timelineList {
+  list-style: none;
+  margin: 0 0 0 0.5rem;
+  padding: 0 0 0 var(--nivaar-gutter-md);
+  border-inline-start: 2px solid var(--nivaar-border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: var(--nivaar-gutter-md);
+}
+
+/* Before/After Comparison */
+.comparisonPhoto {
+  display: block;
+  inline-size: 100%;
+  block-size: 11rem;
+  object-fit: cover;
+  border-radius: var(--nivaar-radius-button);
+  border: 1px solid var(--nivaar-border-subtle);
+}
+
+.comparisonPhotoVerified {
+  border-color: var(--nivaar-status-success);
+}
+
+/* Ward Issue Map Schematic Panel */
+.wardMapCanvas {
+  position: relative;
+  min-block-size: 17rem;
+  border-radius: var(--nivaar-radius-button);
+  border: 1px solid var(--nivaar-border-subtle);
+  background-color: rgba(96, 137, 201, 0.16);
+  background-image:
+    linear-gradient(to right, rgba(70, 46, 37, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(70, 46, 37, 0.08) 1px, transparent 1px);
+  background-size: 32px 32px;
+  overflow: hidden;
+}
+
+.mapPinBtn {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: var(--nivaar-radius-full);
+  border: 2px solid var(--nivaar-brand-cream);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.mapPinCritical {
+  background-color: var(--nivaar-status-critical);
+  color: var(--nivaar-on-status-critical);
+}
+
+.mapPinWarning {
+  background-color: var(--nivaar-status-warning);
+  color: var(--nivaar-on-status-warning);
+}
+
+.mapPinStandard {
+  background-color: var(--nivaar-brand-cocoa);
+  color: var(--nivaar-on-brand-cocoa);
+}
+
+.mapPinSelected {
+  box-shadow: 0 0 0 3px var(--nivaar-brand-cocoa);
+}
+
+/* Officer Mobile Bottom Bar (4-column) */
+.officerBottomList {
+  list-style: none;
+  margin: 0 auto;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: center;
+  max-inline-size: 28rem;
+  gap: 0.25rem;
 }
 
 @media (forced-colors: active) {
