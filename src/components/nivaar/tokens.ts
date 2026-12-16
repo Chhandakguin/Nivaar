@@ -163,17 +163,17 @@ export interface NivaarNavItem {
 }
 
 export const NIVAAR_CITIZEN_LANDING_NAV: readonly NivaarNavItem[] = [
-  { key: "nearby", label: "Nearby Issues", href: "/issues" },
+  { key: "nearby", label: "Nearby Issues", href: "/citizen" },
   { key: "map", label: "Public Map", href: "/map" },
-  { key: "analytics", label: "Ward Analytics", href: "/analytics" },
-  { key: "sign-in", label: "Sign In", href: "/auth" },
+  { key: "report", label: "Report an Issue", href: "/report" },
+  { key: "sign-in", label: "Sign In", href: "/auth/login" },
 ] as const;
 
 export const NIVAAR_CITIZEN_APP_NAV: readonly NivaarNavItem[] = [
-  { key: "home", label: "Home", href: "/issues" },
+  { key: "home", label: "Home", href: "/citizen" },
   { key: "map", label: "Map", href: "/map" },
-  { key: "my-reports", label: "My Reports", href: "/my-reports" },
-  { key: "profile", label: "Profile", href: "/my-reports#profile-settings" },
+  { key: "my-reports", label: "My Reports", href: "/profile" },
+  { key: "profile", label: "Profile", href: "/profile" },
 ] as const;
 
 export interface NivaarFooterLink {

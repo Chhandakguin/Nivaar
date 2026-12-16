@@ -33,6 +33,22 @@ export interface WardRow {
   code: string;
 }
 
+export interface WardBoundsRow extends WardRow {
+  bbox_min_lat: number | null;
+  bbox_max_lat: number | null;
+  bbox_min_lon: number | null;
+  bbox_max_lon: number | null;
+}
+
+export interface WardMapRecord extends NivaarWardOption {
+  code: string;
+  name: string;
+  bboxMinLat: number | null;
+  bboxMaxLat: number | null;
+  bboxMinLon: number | null;
+  bboxMaxLon: number | null;
+}
+
 const CATEGORY_LABELS: Record<string, string> = {
   pothole: "Pothole",
   open_manhole: "Open Manhole",
@@ -108,10 +124,63 @@ export async function fetchActiveWards(): Promise<NivaarWardOption[]> {
   }));
 }
 
+export async function fetchActiveWardsWithBounds(): Promise<WardMapRecord[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("wards")
+    .select(
+      "id, name, code, bbox_min_lat, bbox_max_lat, bbox_min_lon, bbox_max_lon",
+    )
+    .eq("active", true)
+    .order("code", { ascending: true });
+
+  return ((data ?? []) as WardBoundsRow[]).map((ward) => ({
+    id: ward.id,
+    label: `${ward.code} · ${ward.name}`,
+    sublabel: ward.name,
+    code: ward.code,
+    name: ward.name,
+    bboxMinLat: ward.bbox_min_lat,
+    bboxMaxLat: ward.bbox_max_lat,
+    bboxMinLon: ward.bbox_min_lon,
+    bboxMaxLon: ward.bbox_max_lon,
+  }));
+}
+
+export async function fetchViewerConfirmedTicketIds(
+  ticketIds?: readonly string[],
+): Promise<{ userId: string | null; confirmedTicketIds: Set<string> }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { userId: null, confirmedTicketIds: new Set() };
+  }
+
+  let query = supabase
+    .from("ticket_confirmations")
+    .select("ticket_id")
+    .eq("user_id", user.id);
+
+  if (ticketIds && ticketIds.length > 0) {
+    query = query.in("ticket_id", [...ticketIds]);
+  }
+
+  const { data } = await query;
+  const confirmedTicketIds = new Set(
+    ((data ?? []) as Array<{ ticket_id: string }>).map((row) => row.ticket_id),
+  );
+
+  return { userId: user.id, confirmedTicketIds };
+}
+
 export interface FeedTicketRecord extends NivaarFeedIssue {
   wardId: string | null;
   rawCategory: string;
   rawStatus: string;
+  viewerHasConfirmed?: boolean;
 }
 
 export async function fetchPublicFeedIssues(
@@ -124,17 +193,22 @@ export async function fetchPublicFeedIssues(
       "ticket_id, ward_id, category, severity, public_latitude, public_longitude, sanitized_summary, status, citizen_verification_state, report_count, confirmation_count, sla_due_at, created_at, updated_at",
     )
     .order("created_at", { ascending: false })
-    .limit(30);
+    .limit(50);
 
+  const rows = (data ?? []) as PublicTicketRow[];
+  const { confirmedTicketIds } = await fetchViewerConfirmedTicketIds(
+    rows.map((r) => r.ticket_id),
+  );
   const wardNameById = new Map(wards.map((w) => [w.id, w.label]));
 
-  return (data ?? []).map((row: PublicTicketRow, index: number) => {
+  return rows.map((row: PublicTicketRow, index: number) => {
     const severity = mapSeverityToUi(row.severity);
     const categoryLabel = formatCategoryLabel(row.category);
     const statusInfo = formatStatusInfo(row.status);
     const wardLabel = row.ward_id
       ? wardNameById.get(row.ward_id) ?? "Assigned Ward"
       : "Unassigned Ward";
+    const viewerConfirmed = confirmedTicketIds.has(row.ticket_id);
 
     return {
       id: row.ticket_id,
@@ -157,9 +231,108 @@ export async function fetchPublicFeedIssues(
       summary: row.sanitized_summary,
       reportCount: row.report_count,
       confirmationCount: row.confirmation_count,
+      hasConfirmedByViewer: viewerConfirmed,
+      viewerHasConfirmed: viewerConfirmed,
       isFeatured: index === 0 && severity === "critical",
     };
   });
+}
+
+export interface PublicMapTicketRecord {
+  ticketId: string;
+  code: string;
+  wardId: string | null;
+  wardLabel: string;
+  rawCategory: string;
+  categoryLabel: string;
+  rawSeverity: string;
+  severity: NivaarIssueSeverity;
+  severityBadgeLabel: string;
+  rawStatus: string;
+  statusLabel: string;
+  statusTone: "critical" | "warning" | "success" | "neutral";
+  citizenVerificationState: string;
+  publicLatitude: number;
+  publicLongitude: number;
+  sanitizedSummary: string;
+  reportCount: number;
+  confirmationCount: number;
+  slaDueAt: string;
+  slaLabel: string;
+  slaTone: NivaarBadgeTone;
+  createdAt: string;
+  viewerHasConfirmed: boolean;
+}
+
+export async function fetchPublicMapData(): Promise<{
+  wards: WardMapRecord[];
+  tickets: PublicMapTicketRecord[];
+  viewerAuthenticated: boolean;
+}> {
+  const supabase = await createClient();
+  const [wards, { data: ticketRows }] = await Promise.all([
+    fetchActiveWardsWithBounds(),
+    supabase
+      .from("public_tickets")
+      .select(
+        "ticket_id, ward_id, category, severity, public_latitude, public_longitude, sanitized_summary, status, citizen_verification_state, report_count, confirmation_count, sla_due_at, created_at, updated_at",
+      )
+      .order("created_at", { ascending: false })
+      .limit(100),
+  ]);
+
+  const rows = (ticketRows ?? []) as PublicTicketRow[];
+  const { userId, confirmedTicketIds } = await fetchViewerConfirmedTicketIds(
+    rows.map((r) => r.ticket_id),
+  );
+  const wardNameById = new Map(wards.map((w) => [w.id, w.label]));
+
+  const tickets: PublicMapTicketRecord[] = rows.map((row) => {
+    const severity = mapSeverityToUi(row.severity);
+    const categoryLabel = formatCategoryLabel(row.category);
+    const statusInfo = formatStatusInfo(row.status);
+    const sla = formatSlaReadout(row.sla_due_at);
+    const wardLabel = row.ward_id
+      ? wardNameById.get(row.ward_id) ?? "Assigned Ward"
+      : "Unassigned Ward";
+
+    return {
+      ticketId: row.ticket_id,
+      code: formatTicketCode(row.ticket_id),
+      wardId: row.ward_id,
+      wardLabel,
+      rawCategory: row.category,
+      categoryLabel,
+      rawSeverity: row.severity,
+      severity,
+      severityBadgeLabel:
+        severity === "critical"
+          ? `Critical · ${categoryLabel}`
+          : severity === "warning"
+            ? `High · ${categoryLabel}`
+            : categoryLabel,
+      rawStatus: row.status,
+      statusLabel: statusInfo.label,
+      statusTone: statusInfo.tone,
+      citizenVerificationState: row.citizen_verification_state,
+      publicLatitude: row.public_latitude,
+      publicLongitude: row.public_longitude,
+      sanitizedSummary: row.sanitized_summary,
+      reportCount: row.report_count,
+      confirmationCount: row.confirmation_count,
+      slaDueAt: row.sla_due_at,
+      slaLabel: sla.label,
+      slaTone: sla.tone,
+      createdAt: row.created_at,
+      viewerHasConfirmed: confirmedTicketIds.has(row.ticket_id),
+    };
+  });
+
+  return {
+    wards,
+    tickets,
+    viewerAuthenticated: Boolean(userId),
+  };
 }
 
 const UUID_REGEX =
