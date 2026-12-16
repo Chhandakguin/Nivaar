@@ -1,5 +1,7 @@
 # Nivaar — Buildathon PS-6 Civic Issue Resolution Platform
 
+> **Post-Submission Update**: The original hackathon deadline submission is preserved unchanged at tag `submitted-release` (`d27b35b8de2c8c6c0fcc8c5d2e25905a6589f1e7`). This update reconciles that submission with the verified frontend UI, public map, duplicate confirmation, officer complaint/evidence/proof-of-fix workflows, legal page, reproducible E2E harness, and Node `v24.24.0` verification evidence.
+
 Nivaar is a `₹0`-budget civic hazard reporting and ward resolution web application built for Buildathon PS-6. Citizens submit geotagged photographs and issue descriptions (English, Hindi, or Bengali workflow labels), confirm existing public ward complaints to prevent duplicate noise, and track public ticket progress, while authorized municipal ward officers triage queues, inspect private evidence, assign crews, and record fresh on-site repair proof before closure.
 
 ## Architecture & Tech Stack
@@ -21,7 +23,7 @@ flowchart LR
   Next --> PublicView
 ```
 
-- **Runtime & Frontend**: Node.js `>=24`, Next.js `16.5.2` (App Router, Turbopack), React `19.3.1`, TypeScript `5.9.3`, Tailwind CSS `4.3.3`, ESLint `9.39.5`
+- **Runtime & Frontend**: Node.js `>=24` (pinned in `.node-version`, verified on `v24.24.0`), Next.js `16.5.2` (App Router, Turbopack), React `19.3.1`, TypeScript `5.9.3`, Tailwind CSS `4.3.3`, ESLint `9.39.5`
 - **Backend & Security**: `@supabase/ssr 0.12.7`, `@supabase/supabase-js 2.120.1` (Supabase Auth, PostgreSQL RLS policies, `security_invoker` `public_tickets` view, private `evidence-originals` Storage bucket, transactional `SECURITY DEFINER` RPCs)
 - **Triage**: Deterministic validation & emergency severity rules with optional server-side Groq vision classification (`manual_review` fallback when disabled or uncertain)
 - **Design Tokens**: 60/30/10 palette (`#6089C9` Sky, `#F7ECE6` Warm Cream, `#462E25` Espresso Cocoa) with system/local font fallbacks (zero build-time external Google Font requests)
@@ -32,6 +34,7 @@ flowchart LR
    ```bash
    npm ci
    ```
+   *(On Windows PowerShell with restricted script policies, invoke `npm.cmd`.)*
 2. Copy `.env.example` to `.env.local` and configure local values (never commit `.env.local`):
    - `NEXT_PUBLIC_APP_URL` (for local development: `http://localhost:3000`)
    - `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`
@@ -65,7 +68,7 @@ flowchart LR
 
 | Requirement | Status | Verified Implementation & Honest Scope |
 |---|---|---|
-| **M01** Photo, GPS, note / voice | **Partially verified** | Citizen upload, magic-byte MIME verification, geolocation intake (`POST /api/reports`), retry/permission recovery UI, and language metadata (`en`/`hi`/`bn`) verified; voice-to-text UI displays an honest unavailable notice (speech pipeline not enabled). |
+| **M01** Photo, GPS, note / voice | **Partially verified** | Citizen upload, magic-byte MIME verification, geolocation intake (`POST /api/reports`), retry/permission recovery UI, and language metadata (`en`/`hi`/`bn`) verified; voice-to-text UI displays an honest unavailable status (speech pipeline not enabled). |
 | **M02** Danger-first classification & severity | **Partially verified** | Deterministic hazard triage unit tests (`8/8`) and `manual_review` fallback verified; optional Groq vision adapter unit-tested, real-photo classification accuracy on held-out field datasets not benchmarked. |
 | **M03** Duplicate confirmation & detection | **Partially verified** | Real authenticated duplicate confirm/unconfirm persistence (`ticket_confirmations` + automatic projection count trigger) verified across `/citizen`, `/map`, `/tickets/[id]`, and same-ward `/report` proximity lookup; automatic perceptual image deduplication remains future work. |
 | **M04** Private evidence & integrity defense | **Partially verified** | Uploader-prefix path binding, SHA-256 digest checks, immutable `reports`/`evidence` triggers, private `evidence-originals` Storage, and 120s officer signed URLs verified; EXIF/AI-generated image authenticity detection remains incomplete. |
@@ -85,25 +88,38 @@ flowchart LR
 |---|---|
 | ![Nivaar Public Map 390px](docs/screenshots/map-390.png) | ![Nivaar Officer Proof of Fix 1440px](docs/screenshots/officer-proof-1440.png) |
 
-## Verification Evidence (`release/final-candidate`)
+*(All four screenshots contain zero PNG metadata chunks and depict only synthetic `DEMO_WARD_A` coordinates and generated test PNG fixtures.)*
 
-All checks below ran cleanly after integrating Phase 3 (`b858f48`) and Swarm Frontend (`41a6fe7`) on `release/final-candidate`:
+## Reproducible Verification & Test Evidence (`Node v24.24.0`)
+
+Executed cleanly against the reconciled candidate (`submitted-release` `d27b35b8` merged with combined frontend `41a6fe7`) using **Node `v24.24.0`**:
 
 - `npm run lint` (`eslint`): **exit 0**
 - `npm run typecheck` (`next typegen && tsc --noEmit`): **exit 0**
-- `npm run build` (`next build`, Turbopack): **exit 0** (11/11 static pages + dynamic/API routes; zero build-time font network fetches)
+- `npm run build` (`next build`, Turbopack on `v24.24.0`): **exit 0** (`11/11` static pages + dynamic/API routes; zero external font requests)
 - `node --test tests/civic/intake.test.mjs tests/civic/triage/triage.test.mjs tests/civic/vision/vision.test.mjs`: **8 passed, 0 failed**
-- `node --env-file=.env.local tests/integration/check-intake-rpc.mjs`: **`RPC_PREFLIGHT_CODE=22023`** (migration 0008 verified active)
-- `node --env-file=.env.local tests/integration/report-intake.mts`: **11 passed, 0 failed** (atomic ticket/report/evidence creation, idempotent replay, mismatch rejection, Storage RLS)
-- `node --env-file=.env.local tests/integration/report-route.mts`: **4 passed, 0 failed** (live `POST /api/reports` origin denial, persistence, idempotent replay, orphan upload cleanup)
-- `node --env-file=.env.local tests/auth/verify-auth-flows.mts`: **16 passed, 0 failed** (auth redirects, OTP confirm, password recovery, profile persistence, citizen 403 / active officer 200 separation, global sign-out)
-- `node --env-file=.env.local tests/security/verify-supabase-rls.mts`: **42 passed, 0 failed** (anon/cross-ward/inactive-officer blocks, immutability triggers, closure preconditions)
-- Combined Playwright browser E2E (`verify_release_e2e.py` against `next start`): verified live `/report` UI submission (`HTTP 201`) -> `/map` visibility -> `/officer/complaints` assignment (`HTTP 200`, status `assigned`) -> `/officer/evidence` private signed image render -> `/officer/proof-of-fix` repair closure (`HTTP 200`, status `officer_verified`) with `0` console/page errors and full fixture cleanup (`cleanup_remaining_tickets: 0`). Multi-viewport audit across `360px`, `390px`, `768px`, and `1440px` confirmed `0px` horizontal overflow, single `72px` mobile `<header>`, `10.78:1` active officer mobile nav contrast, and `>= 4.23:1` control borders.
+- `node --env-file=.env.local tests/integration/check-intake-rpc.mjs`: **`RPC_PREFLIGHT_CODE=22023`** (migration `0008` verified active)
+- `node --env-file=.env.local tests/integration/report-intake.mts`: **11 passed, 0 failed**
+- `node --env-file=.env.local tests/auth/verify-auth-flows.mts`: **16 passed, 0 failed**
+- `node --env-file=.env.local tests/security/verify-supabase-rls.mts`: **42 passed, 0 failed**
+
+### Running the Reproducible Browser E2E Suite (`tests/e2e/verify-workflows.py`)
+
+Requires Python `>=3.10`, `pip install playwright`, `playwright install chromium`, Node `>=24`, `npm ci`, and `.env.local` configured with Supabase URL, anon key, and service-role key:
+
+```bash
+python tests/e2e/verify-workflows.py
+```
+
+- Allocates an ephemeral localhost port, compiles `next build` targeting that origin (`NEXT_PUBLIC_APP_URL`), starts `next start`, runs `tests/integration/report-route.mts` (**4 passed, 0 failed**), executes citizen `/auth/login` -> `/officer` `403` restriction -> `/report` intake (`POST /api/reports` `201`) -> `/map` visibility -> `/citizen` duplicate confirmation (`POST /api/tickets/[id]/confirm` `200`) -> ward officer `/officer/complaints` assignment (`assigned` `200`) -> `/officer/evidence` private signed image render -> `/officer/proof-of-fix` closure (`officer_verified` `200`), asserts zero console/page/500 errors, and deletes all temporary fixtures (`cleanup_remaining_tickets: 0`).
+- Pass `--skip-build --port 3000` to reuse an existing `.next` build compiled for `http://localhost:3000`.
+- Note: Running `npm run test:auth` / `npm run test:security` directly requires `.env.local` variables to be loaded (for example via `node --env-file=.env.local tests/auth/verify-auth-flows.mts`).
 
 ## Known Limitations
 
-- **Voice transcription & fake-photo heuristics**: Not active in this release; `/report` presents honest unavailable copy for voice notes rather than simulating transcription.
+- **Voice transcription & fake-photo heuristics**: Not active in this release; `/report` presents honest unavailable copy for voice notes rather than simulating transcription, and automated EXIF/synthetic-image checks are incomplete.
 - **Synthetic demo data**: Seeded wards (`supabase/seed.sql`) and SLA durations are synthetic test fixtures, not official municipal boundaries or SLAs.
 - **Submission origin & GPS requirements**: `POST /api/reports` rejects submissions without valid GPS coordinates inside the selected ward bounding box or matching build-time `NEXT_PUBLIC_APP_URL`.
 - **Minor compact touch targets**: Ticket card/table title `<a>` links render at `20px–24px` vertical box height on `/citizen` and `/map`, and inner visual `<input type="checkbox">` squares measure `20x20px` inside `>=44px` clickable label rows.
+- **Module-type warning on Node direct test runs**: `package.json` omits `"type": "module"`, so running TypeScript files directly with `node` emits a benign `MODULE_TYPELESS_PACKAGE_JSON` warning.
 - **Sustainability hypothesis**: Targets `₹0` eligible free-tier hosting; municipal SaaS pricing and operational cost modeling remain **unvalidated hypotheses**.
