@@ -1,0 +1,1057 @@
+/* Scoped Nivaar Design System Tokens & Surface Primitives
+ * Approved 60/30/10 palette:
+ * - 60% Sky Blue (#6089C9) + sky-wash atmospheric background
+ * - 30% Warm Cream White (#F7ECE6)
+ * - 10% Deep Cocoa Brown (#462E25)
+ * All styles are strictly scoped to Nivaar classes (no global element leakage).
+ */
+
+.theme {
+  --nivaar-brand-sky: #6089C9;
+  --nivaar-on-brand-sky: #14100E;
+  --nivaar-brand-cream: #F7ECE6;
+  --nivaar-on-brand-cream: #462E25;
+  --nivaar-brand-cocoa: #462E25;
+  --nivaar-on-brand-cocoa: #F7ECE6;
+  --nivaar-text-muted: #5E453B;
+  --nivaar-border-subtle: #DFD1C9;
+
+  --nivaar-status-critical: #B91C1C;
+  --nivaar-on-status-critical: #FFFFFF;
+  --nivaar-status-critical-container: #FFEDEA;
+  --nivaar-on-status-critical-container: #93000B;
+
+  --nivaar-status-warning: #92400E;
+  --nivaar-on-status-warning: #FFFFFF;
+  --nivaar-status-warning-container: #FFEDE6;
+  --nivaar-on-status-warning-container: #7A3000;
+
+  --nivaar-status-success: #166534;
+  --nivaar-on-status-success: #FFFFFF;
+  --nivaar-status-success-container: #E2F7E7;
+  --nivaar-on-status-success-container: #003918;
+
+  --nivaar-radius-badge: 6px;
+  --nivaar-radius-button: 10px;
+  --nivaar-radius-card: 12px;
+  --nivaar-radius-full: 9999px;
+
+  --nivaar-gutter-xs: 4px;
+  --nivaar-gutter-sm: 8px;
+  --nivaar-gutter-md: 12px;
+  --nivaar-gutter-lg: 16px;
+  --nivaar-gutter-xl: 24px;
+  --nivaar-section: 32px;
+  --nivaar-page-mobile: 16px;
+  --nivaar-page-desktop: 32px;
+
+  --nivaar-duration-state: 120ms;
+  --nivaar-duration-surface: 220ms;
+  --nivaar-ease-state: ease-out;
+  --nivaar-ease-surface: cubic-bezier(0.2, 0, 0, 1);
+
+  --nivaar-font-display-family: var(--font-nivaar-display, "Playfair Display"), Georgia, serif;
+  --nivaar-font-sans-family: var(--font-nivaar-sans, "Plus Jakarta Sans"),
+    var(--font-nivaar-devanagari, "Noto Sans Devanagari"),
+    var(--font-nivaar-bengali, "Noto Sans Bengali"),
+    system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --nivaar-font-devanagari-family: var(--font-nivaar-devanagari, "Noto Sans Devanagari"),
+    var(--nivaar-font-sans-family);
+  --nivaar-font-bengali-family: var(--font-nivaar-bengali, "Noto Sans Bengali"),
+    var(--nivaar-font-sans-family);
+
+  color: var(--nivaar-on-brand-sky);
+  font-family: var(--nivaar-font-sans-family);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.skyAtmosphere {
+  background-color: var(--nivaar-brand-sky);
+  background-image:
+    radial-gradient(ellipse 85% 50% at 12% 8%, rgba(247, 236, 230, 0.34) 0%, rgba(247, 236, 230, 0) 65%),
+    radial-gradient(ellipse 70% 45% at 88% 22%, rgba(247, 236, 230, 0.24) 0%, rgba(247, 236, 230, 0) 60%),
+    linear-gradient(180deg, rgba(247, 236, 230, 0.14) 0%, rgba(96, 137, 201, 0) 52%, rgba(247, 236, 230, 0.18) 100%);
+  min-block-size: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.surfaceWithBottomNav {
+  padding-block-end: 6rem;
+}
+
+@media (min-width: 768px) {
+  .surfaceWithBottomNav {
+    padding-block-end: 0;
+  }
+}
+
+.container {
+  inline-size: 100%;
+  max-inline-size: 1280px;
+  margin-inline: auto;
+  padding-inline: var(--nivaar-page-mobile);
+}
+
+@media (min-width: 1024px) {
+  .container {
+    padding-inline: var(--nivaar-page-desktop);
+  }
+}
+
+/* Accessibility & Focus */
+.visuallyHidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  inline-size: 1px !important;
+  block-size: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.skipLink {
+  position: fixed;
+  inset-block-start: -100%;
+  inset-inline-start: 1rem;
+  z-index: 60;
+  padding: 0.625rem 1rem;
+  border-radius: var(--nivaar-radius-button);
+  background-color: var(--nivaar-brand-cocoa);
+  color: var(--nivaar-on-brand-cocoa);
+  font-family: var(--nivaar-font-sans-family);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.skipLink:focus-visible {
+  inset-block-start: 1rem;
+  outline: 2px solid var(--nivaar-brand-cream);
+  outline-offset: 2px;
+}
+
+.focusRing:focus-visible {
+  outline: 2px solid var(--nivaar-brand-cocoa);
+  outline-offset: 2px;
+}
+
+/* Typography Tokens */
+.displayLg {
+  font-family: var(--nivaar-font-display-family);
+  font-style: italic;
+  font-weight: 600;
+  font-size: clamp(2rem, 1.62rem + 1.15vw, 2.75rem);
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.headlineLg {
+  font-family: var(--nivaar-font-sans-family);
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 2.25rem;
+  letter-spacing: -0.25px;
+}
+
+.headlineMd {
+  font-family: var(--nivaar-font-sans-family);
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.75rem;
+  letter-spacing: -0.2px;
+}
+
+.titleLg {
+  font-family: var(--nivaar-font-sans-family);
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.5rem;
+  letter-spacing: -0.1px;
+}
+
+.titleMd {
+  font-family: var(--nivaar-font-sans-family);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.375rem;
+  letter-spacing: 0;
+}
+
+.bodyLg {
+  font-family: var(--nivaar-font-sans-family);
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.5rem;
+  letter-spacing: 0;
+}
+
+.bodyMd {
+  font-family: var(--nivaar-font-sans-family);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.25rem;
+  letter-spacing: 0;
+}
+
+.labelLg {
+  font-family: var(--nivaar-font-sans-family);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  letter-spacing: 0.1px;
+}
+
+.labelMd {
+  font-family: var(--nivaar-font-sans-family);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1rem;
+  letter-spacing: 0.2px;
+}
+
+.labelSm {
+  font-family: var(--nivaar-font-sans-family);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1rem;
+  letter-spacing: 0.2px;
+}
+
+.multilingualDevanagari {
+  font-family: var(--nivaar-font-devanagari-family);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.375rem;
+}
+
+.multilingualBengali {
+  font-family: var(--nivaar-font-bengali-family);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.375rem;
+}
+
+/* Buttons */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--nivaar-gutter-sm);
+  min-block-size: 44px;
+  padding-inline: 1.25rem;
+  padding-block: 0.625rem;
+  border-radius: var(--nivaar-radius-button);
+  border: 1px solid transparent;
+  font-family: var(--nivaar-font-sans-family);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  letter-spacing: 0.1px;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    opacity var(--nivaar-duration-state) var(--nivaar-ease-state),
+    background-color var(--nivaar-duration-state) var(--nivaar-ease-state),
+    border-color var(--nivaar-duration-state) var(--nivaar-ease-state);
+}
+
+.button:disabled,
+.button[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.buttonLg {
+  min-block-size: 48px;
+  padding-inline: 1.5rem;
+  padding-block: 0.75rem;
+}
+
+.buttonFull {
+  inline-size: 100%;
+}
+
+.buttonIconOnly {
+  min-inline-size: 44px;
+  padding-inline: 0.625rem;
+}
+
+.buttonPrimary {
+  background-color: var(--nivaar-brand-cocoa);
+  color: var(--nivaar-on-brand-cocoa);
+}
+
+.buttonPrimary:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.buttonSecondary {
+  background-color: var(--nivaar-brand-cream);
+  color: var(--nivaar-brand-cocoa);
+  border-color: var(--nivaar-brand-cocoa);
+}
+
+.buttonSecondary:hover:not(:disabled) {
+  opacity: 0.85;
+}
+
+.buttonCream {
+  background-color: var(--nivaar-brand-cream);
+  color: var(--nivaar-brand-cocoa);
+  border-color: transparent;
+}
+
+.buttonCream:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.buttonGhost {
+  background-color: transparent;
+  color: var(--nivaar-on-brand-sky);
+  border-color: transparent;
+}
+
+.buttonGhost:hover:not(:disabled) {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.buttonSuccess {
+  background-color: var(--nivaar-status-success);
+  color: var(--nivaar-on-status-success);
+}
+
+.buttonSuccess:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.buttonCritical {
+  background-color: var(--nivaar-status-critical-container);
+  color: var(--nivaar-on-status-critical-container);
+  border-color: var(--nivaar-status-critical);
+}
+
+.buttonCritical:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+/* Cards */
+.card {
+  background-color: var(--nivaar-brand-cream);
+  color: var(--nivaar-on-brand-cream);
+  border-radius: var(--nivaar-radius-card);
+  overflow: hidden;
+}
+
+.cardElevated {
+  border: 1px solid var(--nivaar-border-subtle);
+}
+
+.cardInteractive {
+  border: 1px solid var(--nivaar-border-subtle);
+  transition:
+    transform var(--nivaar-duration-state) var(--nivaar-ease-state),
+    border-color var(--nivaar-duration-state) var(--nivaar-ease-state);
+}
+
+.cardInteractive:hover {
+  border-color: var(--nivaar-brand-cocoa);
+}
+
+.cardHeader {
+  padding-inline: var(--nivaar-gutter-xl);
+  padding-block-start: var(--nivaar-gutter-xl);
+  padding-block-end: var(--nivaar-gutter-md);
+}
+
+.cardBody {
+  padding: var(--nivaar-gutter-xl);
+}
+
+.cardHeader + .cardBody {
+  padding-block-start: 0;
+}
+
+.cardFooter {
+  padding-inline: var(--nivaar-gutter-xl);
+  padding-block: var(--nivaar-gutter-md);
+  border-block-start: 1px solid var(--nivaar-border-subtle);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nivaar-gutter-sm);
+}
+
+/* Forms */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nivaar-gutter-xs);
+}
+
+.fieldLabel {
+  font-family: var(--nivaar-font-sans-family);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1rem;
+  letter-spacing: 0.2px;
+  color: var(--nivaar-brand-cocoa);
+}
+
+.fieldLabelOnSky {
+  color: var(--nivaar-on-brand-sky);
+}
+
+.fieldHint {
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  color: var(--nivaar-text-muted);
+}
+
+.fieldError {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nivaar-gutter-xs);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1rem;
+  color: var(--nivaar-status-critical);
+}
+
+.controlWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.controlIconStart {
+  position: absolute;
+  inset-inline-start: 0.875rem;
+  color: var(--nivaar-brand-cocoa);
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.controlIconEnd {
+  position: absolute;
+  inset-inline-end: 0.75rem;
+  color: var(--nivaar-brand-cocoa);
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.input,
+.select,
+.textarea {
+  inline-size: 100%;
+  border-radius: var(--nivaar-radius-button);
+  background-color: var(--nivaar-brand-cream);
+  color: var(--nivaar-on-brand-cream);
+  border: 1px solid var(--nivaar-brand-cocoa);
+  font-family: var(--nivaar-font-sans-family);
+  font-size: max(1rem, 0.875rem);
+  line-height: 1.375rem;
+  padding-inline: 0.875rem;
+  padding-block: 0.625rem;
+  box-sizing: border-box;
+  transition:
+    border-color var(--nivaar-duration-state) var(--nivaar-ease-state),
+    box-shadow var(--nivaar-duration-state) var(--nivaar-ease-state);
+}
+
+.input,
+.select {
+  min-block-size: 44px;
+}
+
+.inputLg,
+.selectLg {
+  min-block-size: 48px;
+}
+
+.select {
+  appearance: none;
+  padding-inline-end: 2.25rem;
+}
+
+.controlHasStartIcon {
+  padding-inline-start: 2.75rem;
+}
+
+.textarea {
+  min-block-size: 6rem;
+  resize: vertical;
+}
+
+.inputSubtleBorder,
+.selectSubtleBorder {
+  border-color: var(--nivaar-border-subtle);
+}
+
+.input:focus-visible,
+.select:focus-visible,
+.textarea:focus-visible {
+  outline: 2px solid var(--nivaar-brand-cocoa);
+  outline-offset: 2px;
+}
+
+.input[aria-invalid="true"],
+.select[aria-invalid="true"],
+.textarea[aria-invalid="true"],
+.input:user-invalid,
+.select:user-invalid,
+.textarea:user-invalid {
+  border-color: var(--nivaar-status-critical);
+}
+
+.checkboxRow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--nivaar-gutter-sm);
+  min-block-size: 44px;
+  cursor: pointer;
+  padding-block: 0.25rem;
+}
+
+.checkbox {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  margin-block-start: 0.125rem;
+  flex-shrink: 0;
+  accent-color: var(--nivaar-brand-cocoa);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.checkbox:focus-visible {
+  outline: 2px solid var(--nivaar-brand-cocoa);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .input,
+  .select {
+    min-block-size: 48px;
+  }
+}
+
+/* Status Badges & Alerts */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding-inline: 0.625rem;
+  padding-block: 0.25rem;
+  border-radius: var(--nivaar-radius-badge);
+  border: 1px solid transparent;
+  font-family: var(--nivaar-font-sans-family);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1rem;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+}
+
+.badgeCritical {
+  background-color: var(--nivaar-status-critical);
+  color: var(--nivaar-on-status-critical);
+}
+
+.badgeCriticalSoft {
+  background-color: var(--nivaar-status-critical-container);
+  color: var(--nivaar-on-status-critical-container);
+  border-color: var(--nivaar-status-critical);
+}
+
+.badgeWarning {
+  background-color: var(--nivaar-status-warning-container);
+  color: var(--nivaar-on-status-warning-container);
+  border-color: var(--nivaar-status-warning);
+}
+
+.badgeSuccess {
+  background-color: var(--nivaar-status-success-container);
+  color: var(--nivaar-on-status-success-container);
+  border-color: var(--nivaar-status-success);
+}
+
+.badgeNeutral {
+  background-color: var(--nivaar-brand-cream);
+  color: var(--nivaar-brand-cocoa);
+  border-color: var(--nivaar-border-subtle);
+}
+
+.badgeNumeric {
+  background-color: var(--nivaar-brand-cocoa);
+  color: var(--nivaar-on-brand-cocoa);
+  font-variant-numeric: tabular-nums;
+}
+
+.badgeDot {
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: var(--nivaar-radius-full);
+  background-color: currentColor;
+  flex-shrink: 0;
+}
+
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--nivaar-gutter-md);
+  padding: var(--nivaar-gutter-lg);
+  border-radius: var(--nivaar-radius-card);
+  border: 1px solid transparent;
+}
+
+.alertCritical {
+  background-color: var(--nivaar-status-critical-container);
+  color: var(--nivaar-on-status-critical-container);
+  border-color: var(--nivaar-status-critical);
+}
+
+.alertWarning {
+  background-color: var(--nivaar-status-warning-container);
+  color: var(--nivaar-on-status-warning-container);
+  border-color: var(--nivaar-status-warning);
+}
+
+.alertSuccess {
+  background-color: var(--nivaar-status-success-container);
+  color: var(--nivaar-on-status-success-container);
+  border-color: var(--nivaar-status-success);
+}
+
+.alertInfo {
+  background-color: var(--nivaar-brand-cream);
+  color: var(--nivaar-on-brand-cream);
+  border-color: var(--nivaar-border-subtle);
+}
+
+/* Citizen Navigation Header & Popover Menu */
+.headerInner {
+  min-block-size: 80px;
+  padding-block: 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nivaar-gutter-md);
+}
+
+.brandLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-block-size: 44px;
+  border-radius: var(--nivaar-radius-button);
+  text-decoration: none;
+  color: var(--nivaar-on-brand-sky);
+  flex-shrink: 0;
+}
+
+.navWrapper {
+  display: flex;
+  align-items: center;
+  gap: var(--nivaar-gutter-sm);
+}
+
+.navDesktopList {
+  display: none;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  align-items: center;
+  gap: var(--nivaar-gutter-sm);
+}
+
+@media (min-width: 768px) {
+  .navDesktopList {
+    display: flex;
+  }
+}
+
+.navLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-block-size: 44px;
+  padding-inline: 1rem;
+  padding-block: 0.5rem;
+  border-radius: var(--nivaar-radius-button);
+  color: var(--nivaar-on-brand-sky);
+  text-decoration: none;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  white-space: nowrap;
+  transition: opacity var(--nivaar-duration-state) var(--nivaar-ease-state);
+}
+
+.navLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.navLink[aria-current="page"] {
+  background-color: var(--nivaar-brand-cream);
+  color: var(--nivaar-brand-cocoa);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.menuButton {
+  display: inline-flex;
+  anchor-name: --nivaar-nav-menu-btn;
+}
+
+@media (min-width: 768px) {
+  .menuButton,
+  .navPopover {
+    display: none;
+  }
+}
+
+.navPopover {
+  position: fixed;
+  inset: auto;
+  inset-block-start: 4.75rem;
+  inset-block-start: anchor(--nivaar-nav-menu-btn bottom);
+  inset-inline-end: 1rem;
+  inline-size: min(84dvw, 20rem);
+  max-inline-size: calc(100dvw - 2rem);
+  block-size: fit-content;
+  max-block-size: calc(100dvh - 6rem);
+  margin-block-start: 0.5rem;
+  padding: 0.75rem;
+  border-radius: var(--nivaar-radius-card);
+  border: 1px solid var(--nivaar-border-subtle);
+  background-color: var(--nivaar-brand-cream);
+  color: var(--nivaar-on-brand-cream);
+  overflow: auto;
+  z-index: 50;
+}
+
+@supports not selector(:popover-open) {
+  .navPopover[popover]:not(.\:popover-open) {
+    display: none;
+  }
+}
+
+.navPopover[hidden] {
+  display: none;
+}
+
+.navPopover::backdrop {
+  background-color: rgba(20, 16, 14, 0.28);
+}
+
+.navPopoverList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.navPopoverLink {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-block-size: 44px;
+  padding-inline: 0.875rem;
+  padding-block: 0.625rem;
+  border-radius: var(--nivaar-radius-button);
+  color: var(--nivaar-brand-cocoa);
+  text-decoration: none;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.navPopoverLink:hover {
+  background-color: rgba(96, 137, 201, 0.14);
+}
+
+.navPopoverLink[aria-current="page"] {
+  background-color: var(--nivaar-brand-cocoa);
+  color: var(--nivaar-on-brand-cocoa);
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: var(--nivaar-gutter-sm);
+  flex-shrink: 0;
+}
+
+/* Mobile Bottom Citizen Navigation */
+.mobileBottomNav {
+  position: fixed;
+  inset-block-end: 0;
+  inset-inline: 0;
+  z-index: 40;
+  background-color: var(--nivaar-brand-cream);
+  border-block-start: 1px solid var(--nivaar-border-subtle);
+  padding-inline: 0.5rem;
+  padding-block: 0.375rem;
+}
+
+@media (min-width: 768px) {
+  .mobileBottomNav {
+    display: none;
+  }
+}
+
+.mobileBottomList {
+  list-style: none;
+  margin: 0 auto;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: center;
+  max-inline-size: 28rem;
+  gap: 0.25rem;
+}
+
+.mobileBottomLink {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.125rem;
+  min-block-size: 48px;
+  padding-inline: 0.25rem;
+  border-radius: var(--nivaar-radius-button);
+  color: var(--nivaar-text-muted);
+  text-decoration: none;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1rem;
+}
+
+.mobileBottomLink[aria-current="page"] {
+  color: var(--nivaar-brand-cocoa);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.mobileBottomReportLink {
+  background-color: var(--nivaar-brand-cocoa);
+  color: var(--nivaar-on-brand-cocoa);
+  font-weight: 600;
+}
+
+/* Footer */
+.footer {
+  background-color: var(--nivaar-brand-cream);
+  color: var(--nivaar-on-brand-cream);
+  border-block-start: 1px solid var(--nivaar-border-subtle);
+}
+
+.footerInner {
+  padding-block: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--nivaar-gutter-lg);
+}
+
+@media (min-width: 768px) {
+  .footerInner {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.footerBrandCol {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  max-inline-size: 28rem;
+}
+
+.footerBrandLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  inline-size: fit-content;
+  min-block-size: 44px;
+  border-radius: var(--nivaar-radius-button);
+  text-decoration: none;
+  color: var(--nivaar-brand-cocoa);
+}
+
+.footerLinksNav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 1.5rem;
+  row-gap: 0.5rem;
+}
+
+.footerLink {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  color: var(--nivaar-brand-cocoa);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1rem;
+  letter-spacing: 0.2px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Landing Page Layout */
+.landingMain {
+  flex: 1 1 auto;
+  padding-block: var(--nivaar-section);
+  display: flex;
+  flex-direction: column;
+  gap: var(--nivaar-section);
+}
+
+.heroGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--nivaar-gutter-xl);
+  align-items: center;
+}
+
+@media (min-width: 1024px) {
+  .heroGrid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+}
+
+.heroCopy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nivaar-gutter-lg);
+}
+
+@media (min-width: 1024px) {
+  .heroCopy {
+    grid-column: span 6 / span 6;
+  }
+
+  .heroMediaCol {
+    grid-column: span 6 / span 6;
+  }
+}
+
+.heroSummary {
+  max-inline-size: 62ch;
+  text-wrap: pretty;
+}
+
+.heroActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nivaar-gutter-md);
+  padding-block-start: 0.25rem;
+}
+
+.heroMediaFrame {
+  border-radius: var(--nivaar-radius-card);
+  overflow: hidden;
+  background-color: var(--nivaar-brand-cream);
+  padding: 0.5rem;
+}
+
+.heroImage {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 16 / 10.5;
+  object-fit: cover;
+  border-radius: var(--nivaar-radius-button);
+}
+
+.pillarsPanel {
+  background-color: var(--nivaar-brand-cream);
+  color: var(--nivaar-on-brand-cream);
+  border-radius: var(--nivaar-radius-card);
+  padding: var(--nivaar-gutter-xl);
+}
+
+.pillarsGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--nivaar-gutter-xl);
+}
+
+@media (min-width: 768px) {
+  .pillarsGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.pillarItem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nivaar-gutter-xs);
+}
+
+.pillarText {
+  color: var(--nivaar-text-muted);
+  text-wrap: pretty;
+}
+
+/* Reduced Motion & Forced Colors Support */
+@media (prefers-reduced-motion: reduce) {
+  .button,
+  .cardInteractive,
+  .input,
+  .select,
+  .textarea,
+  .navLink {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .skyAtmosphere {
+    background-image: none;
+    background-color: Canvas;
+    color: CanvasText;
+  }
+
+  .card,
+  .pillarsPanel,
+  .footer,
+  .mobileBottomNav,
+  .navPopover {
+    border: 1px solid CanvasText;
+  }
+
+  .button,
+  .badge,
+  .alert,
+  .input,
+  .select,
+  .textarea {
+    border: 1px solid ButtonText;
+  }
+
+  .focusRing:focus-visible,
+  .input:focus-visible,
+  .select:focus-visible,
+  .textarea:focus-visible,
+  .checkbox:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}

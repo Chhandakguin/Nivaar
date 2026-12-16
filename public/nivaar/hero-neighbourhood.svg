@@ -1,0 +1,81 @@
+<svg width="640" height="420" viewBox="0 0 640 420" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="nivaarSkyWash" x1="0" y1="0" x2="640" y2="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6089C9"/>
+      <stop offset="0.58" stop-color="#769CD4"/>
+      <stop offset="1" stop-color="#F7ECE6" stop-opacity="0.92"/>
+    </linearGradient>
+    <radialGradient id="nivaarSunGlow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(495 82) rotate(90) scale(160 220)">
+      <stop offset="0" stop-color="#F7ECE6" stop-opacity="0.88"/>
+      <stop offset="0.55" stop-color="#F7ECE6" stop-opacity="0.25"/>
+      <stop offset="1" stop-color="#6089C9" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Sky wash backdrop -->
+  <rect width="640" height="420" rx="12" fill="url(#nivaarSkyWash)"/>
+  <rect width="640" height="420" rx="12" fill="url(#nivaarSunGlow)"/>
+
+  <!-- Soft sunlit cloud bands -->
+  <path d="M40 96C88 80 144 82 192 98C226 109 278 106 320 94" stroke="#F7ECE6" stroke-opacity="0.48" stroke-width="18" stroke-linecap="round"/>
+  <path d="M376 66C416 54 468 58 510 72" stroke="#F7ECE6" stroke-opacity="0.42" stroke-width="14" stroke-linecap="round"/>
+
+  <!-- Neighbourhood buildings (Warm Cream & muted Cocoa silhouettes) -->
+  <rect x="34" y="138" width="134" height="172" rx="6" fill="#F7ECE6"/>
+  <rect x="34" y="138" width="134" height="14" rx="4" fill="#DFD1C9"/>
+  <rect x="54" y="170" width="38" height="42" rx="4" fill="#6089C9" fill-opacity="0.34" stroke="#462E25" stroke-width="2"/>
+  <rect x="108" y="170" width="38" height="42" rx="4" fill="#6089C9" fill-opacity="0.34" stroke="#462E25" stroke-width="2"/>
+  <rect x="54" y="230" width="38" height="48" rx="4" fill="#DFD1C9" stroke="#462E25" stroke-width="2"/>
+  <rect x="108" y="230" width="38" height="48" rx="4" fill="#DFD1C9" stroke="#462E25" stroke-width="2"/>
+
+  <!-- Central sunlit terrace house -->
+  <rect x="184" y="106" width="178" height="204" rx="6" fill="#F7ECE6" stroke="#DFD1C9" stroke-width="2"/>
+  <rect x="184" y="106" width="178" height="16" rx="4" fill="#462E25"/>
+  <!-- Veranda arch -->
+  <path d="M214 310V232C214 214.327 228.327 200 246 200H300C317.673 200 332 214.327 332 232V310H214Z" fill="#DFD1C9" fill-opacity="0.55" stroke="#462E25" stroke-width="2"/>
+  <rect x="214" y="142" width="46" height="36" rx="4" fill="#6089C9" fill-opacity="0.32" stroke="#462E25" stroke-width="2"/>
+  <rect x="286" y="142" width="46" height="36" rx="4" fill="#6089C9" fill-opacity="0.32" stroke="#462E25" stroke-width="2"/>
+  <line x1="200" y1="186" x2="346" y2="186" stroke="#462E25" stroke-width="2.5" stroke-linecap="round"/>
+
+  <!-- Right building & awning -->
+  <rect x="380" y="152" width="224" height="158" rx="6" fill="#F7ECE6"/>
+  <rect x="380" y="152" width="224" height="12" rx="4" fill="#DFD1C9"/>
+  <path d="M398 202H586L574 226H410L398 202Z" fill="#6089C9" stroke="#462E25" stroke-width="2" stroke-linejoin="round"/>
+  <rect x="418" y="238" width="60" height="72" rx="4" fill="#DFD1C9" stroke="#462E25" stroke-width="2"/>
+  <rect x="502" y="238" width="66" height="44" rx="4" fill="#6089C9" fill-opacity="0.3" stroke="#462E25" stroke-width="2"/>
+
+  <!-- Streetlight pole -->
+  <path d="M372 310V116C372 104 380 96 392 96H412" stroke="#462E25" stroke-width="4" stroke-linecap="round"/>
+  <rect x="404" y="92" width="24" height="10" rx="5" fill="#462E25"/>
+  <ellipse cx="416" cy="108" rx="20" ry="8" fill="#F7ECE6" fill-opacity="0.72"/>
+
+  <!-- Neighbourhood tree canopy -->
+  <path d="M174 310V212" stroke="#462E25" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="156" cy="184" r="34" fill="#462E25" fill-opacity="0.92"/>
+  <circle cx="192" cy="176" r="38" fill="#5E453B"/>
+  <circle cx="174" cy="154" r="30" fill="#462E25"/>
+
+  <!-- Clear footpath & street horizon -->
+  <rect x="0" y="308" width="640" height="46" fill="#F7ECE6"/>
+  <line x1="0" y1="308" x2="640" y2="308" stroke="#462E25" stroke-width="2.5"/>
+  <rect x="0" y="354" width="640" height="66" fill="#462E25"/>
+  <!-- Road markings -->
+  <line x1="36" y1="386" x2="108" y2="386" stroke="#F7ECE6" stroke-opacity="0.65" stroke-width="4" stroke-linecap="round"/>
+  <line x1="168" y1="386" x2="248" y2="386" stroke="#F7ECE6" stroke-opacity="0.65" stroke-width="4" stroke-linecap="round"/>
+  <line x1="308" y1="386" x2="388" y2="386" stroke="#F7ECE6" stroke-opacity="0.65" stroke-width="4" stroke-linecap="round"/>
+  <line x1="448" y1="386" x2="528" y2="386" stroke="#F7ECE6" stroke-opacity="0.65" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- Maintained roadside electrical junction box (sealed & latched) -->
+  <rect x="446" y="252" width="54" height="72" rx="6" fill="#F7ECE6" stroke="#462E25" stroke-width="3"/>
+  <rect x="454" y="262" width="38" height="46" rx="3" fill="#DFD1C9" stroke="#462E25" stroke-width="1.5"/>
+  <rect x="484" y="280" width="6" height="12" rx="2" fill="#462E25"/>
+  <path d="M466 276L471 281L481 271" stroke="#166534" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Verified civic pin badge resting cleanly on the footpath corner -->
+  <g transform="translate(520, 224)">
+    <rect x="0" y="0" width="96" height="36" rx="10" fill="#F7ECE6" stroke="#166534" stroke-width="2"/>
+    <circle cx="18" cy="18" r="8" fill="#E2F7E7"/>
+    <path d="M14.5 18L17 20.5L22 15.5" stroke="#166534" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="33" y="22" fill="#166534" font-family="'Plus Jakarta Sans', system-ui, sans-serif" font-size="12" font-weight="700">Verified</text>
+  </g>
+</svg>

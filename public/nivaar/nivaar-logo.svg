@@ -1,0 +1,6 @@
+<svg width="160" height="44" viewBox="0 0 160 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path d="M22 4C13.72 4 7 10.72 7 19C7 29.0 22 39 22 39C22 39 37 29.0 37 19C37 10.72 30.28 4 22 4Z" fill="#462E25"/>
+  <path d="M15.5 25V13.5L28.5 25V13.5" stroke="#F7ECE6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="28.5" cy="13.5" r="2.6" fill="#6089C9"/>
+  <text x="48" y="29" fill="#462E25" font-family="'Plus Jakarta Sans', system-ui, sans-serif" font-size="22" font-weight="700" letter-spacing="-0.3">Nivaar</text>
+</svg>
