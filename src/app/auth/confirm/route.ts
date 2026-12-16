@@ -1,7 +1,7 @@
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { resolveRequestOrigin, sanitizeNextPath } from "@/lib/supabase/env";
+import { resolveTrustedOrigin, sanitizeNextPath } from "@/lib/supabase/env";
 
 const ALLOWED_OTP_TYPES = new Set<EmailOtpType>([
   "signup",
@@ -14,7 +14,7 @@ const ALLOWED_OTP_TYPES = new Set<EmailOtpType>([
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
-  const origin = resolveRequestOrigin(request);
+  const origin = resolveTrustedOrigin(request);
   const tokenHash = searchParams.get("token_hash");
   const rawType = searchParams.get("type");
   const code = searchParams.get("code");

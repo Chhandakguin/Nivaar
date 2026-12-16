@@ -1,25 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { sanitizeNextPath } from "@/lib/supabase/env";
+import { resolveTrustedOrigin, sanitizeNextPath } from "@/lib/supabase/env";
 
 export interface AuthActionState {
   status: "idle" | "error" | "success";
   message: string;
-}
-
-async function resolveAppOrigin(): Promise<string> {
-  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
-  if (configured) {
-    return configured.replace(/\/$/, "");
-  }
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
-  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  return `${proto}://${host}`;
 }
 
 export async function loginWithPasswordAction(
@@ -68,7 +57,7 @@ export async function signupWithPasswordAction(
     return { status: "error", message: "Password must be at least 8 characters." };
   }
 
-  const origin = await resolveAppOrigin();
+  const origin = resolveTrustedOrigin();
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
     email,
@@ -106,7 +95,7 @@ export async function requestPasswordResetAction(
     return { status: "error", message: "Enter the email address associated with your account." };
   }
 
-  const origin = await resolveAppOrigin();
+  const origin = resolveTrustedOrigin();
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: `${origin}/auth/confirm?type=recovery&next=/auth/reset-password`,
@@ -213,8 +202,30 @@ export async function updateProfileAction(
 }
 
 export async function logoutAction(): Promise<void> {
-  const supabase = await createClient();
-  await supabase.auth.signOut({ scope: "local" });
-  redirect("/auth/login?notice=signed_out");
-}
+  const cookieStore = await cookies();
+  let remoteError = false;
 
+  try {
+    const supabase = await createClient();
+    const { error } = await supabase.auth.signOut({ scope: "local" });
+    if (error) {
+      const status = (error as { status?: number }).status;
+      if (status !== 401 && status !== 403 && status !== 404) {
+        remoteError = true;
+        console.error("Sign-out warning:", error.code ?? error.name ?? "auth_error");
+      }
+    }
+  } catch {
+    remoteError = true;
+    console.error("Sign-out error: unable to contact auth service");
+  }
+
+  // Always clear local Supabase auth cookies even if remote revocation failed
+  for (const cookie of cookieStore.getAll()) {
+    if (cookie.name.startsWith("sb-")) {
+      cookieStore.delete(cookie.name);
+    }
+  }
+
+  redirect(remoteError ? "/auth/login?notice=signed_out_local_only" : "/auth/login?notice=signed_out");
+}

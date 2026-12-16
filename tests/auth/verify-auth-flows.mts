@@ -172,16 +172,36 @@ async function main(): Promise<void> {
       );
     }
 
-    // 3. OAuth callback & open-redirect hardening
+    // 3. OAuth callback, open-redirect & spoofed x-forwarded-host hardening
     const deniedOauth = await httpGet(baseUrl, "/auth/callback?error=access_denied");
     const openRedir = await httpGet(baseUrl, "/auth/callback?code=invalid&next=//evil.example");
+    const spoofedRes = await fetch(
+      `${baseUrl}/auth/confirm?token_hash=invalid&type=signup&next=/%2fevil.example`,
+      {
+        method: "GET",
+        headers: {
+          "x-forwarded-host": "evil.example",
+          "x-forwarded-proto": "https",
+        },
+        redirect: "manual",
+      },
+    );
+    const spoofLoc = spoofedRes.headers.get("location") ?? "";
+    const signedOutLocalBanner = await httpGet(
+      baseUrl,
+      "/auth/login?notice=signed_out_local_only",
+    );
     record(
-      "OAuth denial & invalid callback fail closed without open redirect",
+      "OAuth denial, encoded open-redirects, and spoofed x-forwarded-host fail closed",
       deniedOauth.status === 307 &&
         Boolean(deniedOauth.location?.includes("/auth/login?error=oauth_denied")) &&
         openRedir.status === 307 &&
-        Boolean(openRedir.location?.includes("/auth/login?error=oauth_callback_failed")),
-      `denied=${deniedOauth.location}, invalid=${openRedir.location}`,
+        Boolean(openRedir.location?.includes("/auth/login?error=oauth_callback_failed")) &&
+        spoofedRes.status === 307 &&
+        !spoofLoc.includes("evil.example") &&
+        signedOutLocalBanner.status === 200 &&
+        signedOutLocalBanner.text.includes("local browser session was cleared"),
+      `denied=${deniedOauth.location}, spoofLoc=${spoofLoc}`,
     );
 
     // 4. Verified email signup enforcement, OTP confirm -> SSR cookie session, profile + optional phone

@@ -5,10 +5,14 @@ import { createClient } from "@/lib/supabase/client";
 import { sanitizeNextPath } from "@/lib/supabase/env";
 
 interface GoogleOAuthButtonProps {
+  trustedOrigin: string;
   nextPath?: string;
 }
 
-export function GoogleOAuthButton({ nextPath = "/profile" }: GoogleOAuthButtonProps) {
+export function GoogleOAuthButton({
+  trustedOrigin,
+  nextPath = "/profile",
+}: GoogleOAuthButtonProps) {
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -18,7 +22,7 @@ export function GoogleOAuthButton({ nextPath = "/profile" }: GoogleOAuthButtonPr
     try {
       const supabase = createClient();
       const safeNext = sanitizeNextPath(nextPath, "/profile");
-      const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`;
+      const redirectTo = `${trustedOrigin}/auth/callback?next=${encodeURIComponent(safeNext)}`;
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: { redirectTo },
@@ -54,4 +58,3 @@ export function GoogleOAuthButton({ nextPath = "/profile" }: GoogleOAuthButtonPr
     </div>
   );
 }
-

@@ -1,7 +1,9 @@
 import { AuthShell } from "@/components/auth/AuthShell";
 import { LoginForm } from "@/components/auth/AuthForms";
 import { GoogleOAuthButton } from "@/components/auth/GoogleOAuthButton";
-import { sanitizeNextPath } from "@/lib/supabase/env";
+import { resolveTrustedOrigin, sanitizeNextPath } from "@/lib/supabase/env";
+
+export const dynamic = "force-dynamic";
 
 const ERROR_MESSAGES: Record<string, string> = {
   oauth_denied: "Google sign-in was cancelled before completion.",
@@ -9,8 +11,15 @@ const ERROR_MESSAGES: Record<string, string> = {
   verification_failed: "The verification or recovery link is invalid or expired.",
 };
 
-const NOTICE_MESSAGES: Record<string, string> = {
-  signed_out: "You have been signed out of this browser session.",
+const NOTICE_MESSAGES: Record<string, { tone: "success" | "warning"; text: string }> = {
+  signed_out: {
+    tone: "success",
+    text: "You have been signed out of this browser session.",
+  },
+  signed_out_local_only: {
+    tone: "warning",
+    text: "Your local browser session was cleared, though remote sign-out could not be confirmed.",
+  },
 };
 
 export default async function LoginPage({
@@ -20,8 +29,9 @@ export default async function LoginPage({
 }) {
   const params = await searchParams;
   const nextPath = sanitizeNextPath(params.next, "/profile");
+  const trustedOrigin = resolveTrustedOrigin();
   const errorMessage = params.error ? ERROR_MESSAGES[params.error] : undefined;
-  const noticeMessage = params.notice ? NOTICE_MESSAGES[params.notice] : undefined;
+  const notice = params.notice ? NOTICE_MESSAGES[params.notice] : undefined;
 
   return (
     <AuthShell
@@ -39,17 +49,21 @@ export default async function LoginPage({
           </div>
         ) : null}
 
-        {noticeMessage ? (
+        {notice ? (
           <div
             role="status"
-            className="rounded-lg border border-success/40 bg-success/10 px-4 py-3 text-sm font-medium text-success"
+            className={`rounded-lg border px-4 py-3 text-sm font-medium ${
+              notice.tone === "warning"
+                ? "border-warning/40 bg-warning/10 text-warning"
+                : "border-success/40 bg-success/10 text-success"
+            }`}
           >
-            <span aria-hidden="true">✓ </span>
-            <span>{noticeMessage}</span>
+            <span aria-hidden="true">{notice.tone === "warning" ? "⚠ " : "✓ "}</span>
+            <span>{notice.text}</span>
           </div>
         ) : null}
 
-        <GoogleOAuthButton nextPath={nextPath} />
+        <GoogleOAuthButton trustedOrigin={trustedOrigin} nextPath={nextPath} />
 
         <div className="relative flex items-center py-1" aria-hidden="true">
           <div className="flex-grow border-t border-cocoa/20" />
@@ -62,4 +76,3 @@ export default async function LoginPage({
     </AuthShell>
   );
 }
-
