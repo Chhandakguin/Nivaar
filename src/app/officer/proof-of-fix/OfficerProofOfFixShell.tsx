@@ -382,7 +382,7 @@ export function OfficerProofOfFixShell({
 
   return (
     <div>
-      <div className="bg-cream text-cocoa border-b border-cocoa/15 px-4 py-3">
+      <div className="bg-cream text-cocoa border-b border-[#DFD1C9] px-4 py-3">
         <div className="mx-auto grid max-w-7xl gap-3 md:grid-cols-12 md:items-end">
           <div className="md:col-span-5 flex flex-col gap-1">
             <label
@@ -395,7 +395,7 @@ export function OfficerProofOfFixShell({
               id="proof-ticket-select"
               value={selectedTicket.id}
               onChange={(event) => handleSelectTicket(event.target.value)}
-              className="min-h-11 rounded-[10px] border border-cocoa/40 bg-cream px-3 py-2 text-sm text-cocoa"
+              className="min-h-11 rounded-[10px] border border-[#826C63] bg-cream px-3 py-2 text-sm text-cocoa"
             >
               {tickets.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -423,7 +423,7 @@ export function OfficerProofOfFixShell({
                   ? "Enter reviewed reopen reason (>= 10 characters)..."
                   : "Optional field inspection notes or dispute details..."
               }
-              className="min-h-11 rounded-[10px] border border-cocoa/40 bg-cream px-3 py-2 text-sm text-cocoa"
+              className="min-h-11 rounded-[10px] border border-[#826C63] bg-cream px-3 py-2 text-sm text-cocoa"
             />
           </div>
 

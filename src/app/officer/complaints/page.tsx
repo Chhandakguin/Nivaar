@@ -1,5 +1,15 @@
 import Link from "next/link";
 import { logoutAction } from "@/app/auth/actions";
+import {
+  NivaarBadge,
+  NivaarCard,
+  NivaarCardBody,
+  NivaarFooter,
+  NivaarLinkButton,
+  NivaarLogo,
+  NivaarSurface,
+} from "@/components/nivaar";
+import styles from "@/components/nivaar/nivaar.module.css";
 import { requireAuthenticatedUser } from "@/lib/auth/session";
 import {
   fetchOfficerComplaintsData,
@@ -22,32 +32,37 @@ export default async function OfficerComplaintsPage({
 
   if (activeMemberships.length === 0) {
     return (
-      <div className="flex min-h-screen flex-col bg-cream text-cocoa">
-        <div className="h-1.5 w-full bg-sky" aria-hidden="true" />
-        <header className="border-b border-cocoa/15">
-          <div className="mx-auto flex w-full max-w-4xl flex-wrap items-center justify-between gap-4 px-6 py-4">
-            <Link href="/" className="flex items-center gap-3">
-              <span
-                className="flex h-9 w-9 items-center justify-center rounded-lg border-2 border-sky bg-cocoa text-cream font-mono text-sm font-semibold"
-                aria-hidden="true"
-              >
-                N
-              </span>
-              <span className="text-lg font-semibold tracking-tight text-cocoa">
-                Nivaar
-              </span>
+      <NivaarSurface withSkyAtmosphere>
+        <header>
+          <a href="#nivaar-main-content" className={styles.skipLink}>
+            Skip to main content
+          </a>
+
+          <div className={[styles.container, styles.headerInner].join(" ")}>
+            <Link
+              href="/"
+              aria-label="Nivaar home"
+              className={[styles.brandLink, styles.focusRing].join(" ")}
+            >
+              <NivaarLogo variant="horizontal" size="lg" tone="on-sky" decorative />
             </Link>
-            <nav aria-label="Officer navigation" className="flex flex-wrap items-center gap-3">
+
+            <nav aria-label="Officer navigation" className="flex items-center gap-2 sm:gap-3">
               <Link
                 href="/profile"
-                className="inline-flex min-h-11 items-center px-2 text-sm font-medium text-link underline underline-offset-4"
+                className={[styles.navLink, styles.focusRing].join(" ")}
               >
                 Profile
               </Link>
               <form action={logoutAction}>
                 <button
                   type="submit"
-                  className="min-h-11 rounded-[10px] border border-cocoa/35 px-4 py-2 text-sm font-medium text-cocoa hover:border-cocoa"
+                  className={[
+                    styles.button,
+                    styles.buttonCream,
+                    styles.focusRing,
+                    "min-h-11 px-4 text-sm font-semibold",
+                  ].join(" ")}
                 >
                   Sign out
                 </button>
@@ -55,31 +70,44 @@ export default async function OfficerComplaintsPage({
             </nav>
           </div>
         </header>
-        <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 px-6 py-12">
-          <section
+
+        <main
+          id="nivaar-main-content"
+          className={[styles.container, styles.pageMain].join(" ")}
+        >
+          <NivaarCard
+            as="section"
             role="alert"
-            className="rounded-xl border border-danger/40 border-t-4 border-t-danger bg-cream p-6 space-y-4"
+            variant="elevated"
+            className="border-t-4 border-t-[#B91C1C]"
           >
-            <p className="font-mono text-xs uppercase tracking-wider text-danger">
-              403 · Access Restricted
-            </p>
-            <h1 className="text-2xl font-semibold text-cocoa">
-              Active ward officer membership required
-            </h1>
-            <p className="text-sm leading-relaxed text-cocoa/85">
-              Account <span className="font-mono">{user.email}</span> does not hold an
-              active assignment in <code className="font-mono">ward_memberships</code>.
-              Ward complaint management is restricted to authorized ward officers.
-            </p>
-            <Link
-              href="/profile"
-              className="inline-flex min-h-11 items-center rounded-[10px] bg-cocoa px-4 py-2 text-sm font-medium text-cream hover:bg-cocoa/90"
-            >
-              Return to profile
-            </Link>
-          </section>
+            <NivaarCardBody className={styles.stackMd}>
+              <div>
+                <NivaarBadge tone="critical-soft">403 · Access Restricted</NivaarBadge>
+              </div>
+              <h1
+                className={[styles.headlineMd, styles.cocoaText].join(" ")}
+                style={{ margin: 0 }}
+              >
+                Active ward officer membership required
+              </h1>
+              <p className="text-sm leading-relaxed text-[#5E453B]" style={{ margin: 0 }}>
+                Account <span className="break-all font-mono text-cocoa">{user.email}</span>{" "}
+                does not hold an active assignment in{" "}
+                <code className="font-mono text-cocoa">ward_memberships</code>. Ward
+                complaint management is restricted to authorized ward officers.
+              </p>
+              <div className="pt-1">
+                <NivaarLinkButton href="/profile" variant="primary">
+                  Return to profile
+                </NivaarLinkButton>
+              </div>
+            </NivaarCardBody>
+          </NivaarCard>
         </main>
-      </div>
+
+        <NivaarFooter homeHref="/" />
+      </NivaarSurface>
     );
   }
 
@@ -97,23 +125,6 @@ export default async function OfficerComplaintsPage({
 
   return (
     <div>
-      <div className="bg-cream text-cocoa border-b border-cocoa/15 px-4 py-2 text-xs">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
-          <span>
-            <strong>Authorized Ward Officer Context</strong> · {user.email} ·{" "}
-            {activeMemberships.map((m) => `${m.ward_code} (${m.role})`).join(", ")}
-          </span>
-          <form action={logoutAction}>
-            <button
-              type="submit"
-              className="underline underline-offset-4 font-semibold"
-            >
-              Sign out
-            </button>
-          </form>
-        </div>
-      </div>
-
       <OfficerComplaintsShell
         wards={data.wards}
         tickets={data.tickets}
@@ -121,6 +132,32 @@ export default async function OfficerComplaintsPage({
         initialTicketId={requestedTicketId}
         footerLinks={OFFICER_PORTAL_FOOTER_LINKS}
       />
+
+      <section
+        aria-label="Authorized officer session"
+        className="border-t border-[#DFD1C9] bg-cream px-4 py-4 pb-24 text-cocoa md:pb-4"
+      >
+        <div className="mx-auto flex w-full max-w-[1280px] flex-wrap items-center justify-between gap-3 lg:px-4">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[#5E453B]">
+            <span className="inline-flex items-center rounded-md border border-[#826C63] bg-cream px-2.5 py-1 font-semibold text-cocoa">
+              Authorized Ward Officer Context
+            </span>
+            <span className="break-all font-mono text-cocoa">{user.email}</span>
+            <span aria-hidden="true">·</span>
+            <span className="font-mono text-cocoa">
+              {activeMemberships.map((m) => `${m.ward_code} (${m.role})`).join(", ")}
+            </span>
+          </div>
+          <form action={logoutAction}>
+            <button
+              type="submit"
+              className="inline-flex min-h-11 items-center justify-center rounded-[10px] border border-[#826C63] bg-cream px-4 py-2 text-sm font-semibold text-cocoa hover:border-cocoa"
+            >
+              Sign out
+            </button>
+          </form>
+        </div>
+      </section>
     </div>
   );
 }
