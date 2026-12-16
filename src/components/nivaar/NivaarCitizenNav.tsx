@@ -258,6 +258,18 @@ export function NivaarCitizenNav({
                   </li>
                 ))}
               </ul>
+
+              <div className={styles.mobileOnlyAction}>
+                <NivaarLinkButton
+                  href={ctaHref}
+                  variant={ctaVariant === "cream" ? "secondary" : ctaVariant}
+                  fullWidth
+                  onClick={closeMenu}
+                  leadingIcon={<NivaarIcon name="add_a_photo" size={20} />}
+                >
+                  <span>{ctaLabel}</span>
+                </NivaarLinkButton>
+              </div>
             </div>
           </nav>
 

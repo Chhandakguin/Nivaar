@@ -88,6 +88,8 @@ export interface NivaarOfficerCommandCentreProps {
   navItems?: readonly NivaarOfficerNavItem[];
   footerLinks?: readonly NivaarFooterLink[];
   showBottomNav?: boolean;
+  accountLabel?: string;
+  signOutAction?: (formData: FormData) => void | Promise<void>;
   routes?: {
     home?: string;
     queue?: string;
@@ -121,6 +123,8 @@ export function NivaarOfficerCommandCentre({
   navItems,
   footerLinks = NIVAAR_FOOTER_LINKS,
   showBottomNav = true,
+  accountLabel,
+  signOutAction,
   routes,
 }: NivaarOfficerCommandCentreProps) {
   const activePin =
@@ -134,6 +138,8 @@ export function NivaarOfficerCommandCentre({
         homeHref={routes?.home ?? "/officer"}
         ctaHref={routes?.queue ?? "/officer/complaints"}
         showMobileBottomBar={showBottomNav}
+        accountLabel={accountLabel}
+        signOutAction={signOutAction}
       />
 
       <main
