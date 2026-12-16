@@ -2,10 +2,12 @@
 
 import { useMemo, useState } from "react";
 import {
+  NIVAAR_OFFICER_NAV_ITEMS,
   NivaarOfficerCommandCentre,
   type NivaarAsyncFeedback,
   type NivaarOfficerMetric,
   type NivaarOfficerNavItem,
+  type NivaarOfficerQueueItem,
   type NivaarWardOption,
 } from "@/components/nivaar";
 import type { OfficerTicketRecord } from "@/lib/nivaar/queries";
@@ -14,6 +16,71 @@ export interface OfficerDashboardShellProps {
   wards: readonly NivaarWardOption[];
   records: readonly OfficerTicketRecord[];
   metricsByWard: Record<string, NivaarOfficerMetric[]>;
+}
+
+const OFFICER_NAV_ITEMS: readonly NivaarOfficerNavItem[] =
+  NIVAAR_OFFICER_NAV_ITEMS;
+
+function enrichOfficerQueueItem(
+  record: OfficerTicketRecord,
+): NivaarOfficerQueueItem {
+  const { queueItem, isOfficerVerified } = record;
+  const ticketId = queueItem.id;
+
+  if (isOfficerVerified) {
+    return {
+      ...queueItem,
+      primaryAction: {
+        label: "Manage / Reopen",
+        href: `/officer/complaints?ticketId=${ticketId}`,
+        icon: "engineering",
+      },
+      secondaryAction: {
+        label: "Evidence",
+        href: `/officer/evidence?ticketId=${ticketId}`,
+      },
+      manageLink: {
+        label: "Proof of Fix",
+        href: `/officer/proof-of-fix?ticketId=${ticketId}`,
+      },
+    };
+  }
+
+  if (queueItem.metaSummary.includes("Status: Reported")) {
+    return {
+      ...queueItem,
+      primaryAction: {
+        label: "Triage & Assign",
+        href: `/officer/complaints?ticketId=${ticketId}`,
+        icon: "engineering",
+      },
+      secondaryAction: {
+        label: "Inspect Evidence",
+        href: `/officer/evidence?ticketId=${ticketId}`,
+      },
+      manageLink: {
+        label: "Public Ticket",
+        href: `/tickets/${ticketId}`,
+      },
+    };
+  }
+
+  return {
+    ...queueItem,
+    primaryAction: {
+      label: "Verify Fix",
+      href: `/officer/proof-of-fix?ticketId=${ticketId}`,
+      icon: "verified_user",
+    },
+    secondaryAction: {
+      label: "Manage",
+      href: `/officer/complaints?ticketId=${ticketId}`,
+    },
+    manageLink: {
+      label: "Evidence Review",
+      href: `/officer/evidence?ticketId=${ticketId}`,
+    },
+  };
 }
 
 export function OfficerDashboardShell({
@@ -34,42 +101,16 @@ export function OfficerDashboardShell({
     [records, selectedWardId],
   );
 
+  const queueItems = useMemo(
+    () => wardRecords.map(enrichOfficerQueueItem),
+    [wardRecords],
+  );
+
   const metrics = metricsByWard[selectedWardId] ?? [
     { id: "open", label: "Open Ward Records", value: "0 tickets" },
     { id: "critical", label: "Critical Hazards", value: "0 active" },
     { id: "overdue", label: "Overdue SLA", value: "0 overdue" },
     { id: "verified", label: "Officer Verified", value: "0 verified" },
-  ];
-
-  const officerNavItems: readonly NivaarOfficerNavItem[] = [
-    {
-      key: "command",
-      label: "Command Centre",
-      mobileLabel: "Command",
-      href: "/officer",
-      icon: "dashboard",
-    },
-    {
-      key: "complaints",
-      label: "Citizen Feed",
-      mobileLabel: "Feed",
-      href: "/citizen",
-      icon: "assignment",
-    },
-    {
-      key: "evidence",
-      label: "Report Intake",
-      mobileLabel: "Report",
-      href: "/report",
-      icon: "fact_check",
-    },
-    {
-      key: "proof",
-      label: "Profile",
-      mobileLabel: "Profile",
-      href: "/profile",
-      icon: "verified_user",
-    },
   ];
 
   const handleSelectPin = (pinId: string) => {
@@ -87,20 +128,22 @@ export function OfficerDashboardShell({
         setSelectedPinId(firstForWard?.pin.id);
       }}
       metrics={metrics}
-      queueItems={wardRecords.map((r) => r.queueItem)}
+      queueItems={queueItems}
       mapPins={wardRecords.map((r) => r.pin)}
       selectedPinId={selectedPinId}
       onSelectPin={handleSelectPin}
       feedback={feedback}
-      navItems={officerNavItems}
+      navItems={OFFICER_NAV_ITEMS}
       footerLinks={[
-        { label: "Home", href: "/" },
-        { label: "Citizen Feed", href: "/citizen" },
+        { label: "Command Centre", href: "/officer" },
+        { label: "Complaints", href: "/officer/complaints" },
+        { label: "Evidence Review", href: "/officer/evidence" },
+        { label: "Proof of Fix", href: "/officer/proof-of-fix" },
         { label: "Account Profile", href: "/profile" },
       ]}
       routes={{
         home: "/officer",
-        queue: "/citizen",
+        queue: "/officer/complaints",
       }}
     />
   );
