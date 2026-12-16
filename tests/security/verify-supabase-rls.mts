@@ -99,6 +99,28 @@ function assertDeniedStatus(status: number): boolean {
   return status === 400 || status === 401 || status === 403 || status === 404;
 }
 
+function sameInstant(a: string, b: string): boolean {
+  const ta = Date.parse(a);
+  const tb = Date.parse(b);
+  return Number.isFinite(ta) && Number.isFinite(tb) && ta === tb;
+}
+
+function formatSanitizedError(data: unknown): string {
+  if (data && typeof data === "object") {
+    const obj = data as Record<string, unknown>;
+    const code = typeof obj.code === "string" ? obj.code : undefined;
+    const message = typeof obj.message === "string" ? obj.message : undefined;
+    const error = typeof obj.error === "string" ? obj.error : undefined;
+    if (code || message) {
+      return `${code ?? "ERR"}: ${message ?? ""}`.trim();
+    }
+    if (error) {
+      return error;
+    }
+  }
+  return "";
+}
+
 async function fetchTicketState(
   baseUrl: string,
   serviceKey: string,
@@ -736,8 +758,8 @@ async function main(): Promise<void> {
       "citizen",
       assertDeniedStatus(citDirectPatch.status) &&
         afterDirectPatch.status === "reported" &&
-        afterDirectPatch.sla_due_at === slaDue,
-      `HTTP ${citDirectPatch.status}, status=${afterDirectPatch.status}`,
+        sameInstant(afterDirectPatch.sla_due_at, slaDue),
+      `HTTP ${citDirectPatch.status} (${formatSanitizedError(citDirectPatch.data)}), status=${afterDirectPatch.status}, slaUnchanged=${sameInstant(afterDirectPatch.sla_due_at, slaDue)}`,
     );
 
     const citProtectedRead = await apiRequest(
@@ -835,8 +857,8 @@ async function main(): Promise<void> {
     record(
       "Direct REST PATCH on tickets denied for Ward A officer and SLA unchanged",
       "wardA",
-      assertDeniedStatus(wardADirectPatch.status) && afterWardAPatch.sla_due_at === slaDue,
-      `HTTP ${wardADirectPatch.status}, slaMatch=${afterWardAPatch.sla_due_at === slaDue}`,
+      assertDeniedStatus(wardADirectPatch.status) && sameInstant(afterWardAPatch.sla_due_at, slaDue),
+      `HTTP ${wardADirectPatch.status} (${formatSanitizedError(wardADirectPatch.data)}), slaUnchanged=${sameInstant(afterWardAPatch.sla_due_at, slaDue)}`,
     );
 
     // Valid transactional transition reported -> triaged
@@ -865,9 +887,9 @@ async function main(): Promise<void> {
       "wardA",
       wardATriage.status === 200 &&
         afterTriage.status === "triaged" &&
-        afterTriage.sla_due_at === slaDue &&
+        sameInstant(afterTriage.sla_due_at, slaDue) &&
         historyAfterTriage === 1,
-      `HTTP ${wardATriage.status}, status=${afterTriage.status}, history=${historyAfterTriage}`,
+      `HTTP ${wardATriage.status}, status=${afterTriage.status}, slaUnchanged=${sameInstant(afterTriage.sla_due_at, slaDue)}, history=${historyAfterTriage}`,
     );
 
     // Create closure draft and verify officer_verified is REJECTED without fresh officer_camera evidence
@@ -1108,10 +1130,12 @@ async function main(): Promise<void> {
     );
 
     // Summary
+    const passedCount = results.filter((r) => r.passed).length;
     const failed = results.filter((r) => !r.passed);
     for (const r of results) {
       console.log(`[${r.passed ? "PASS" : "FAIL"}] (${r.identity}) ${r.name} — ${r.detail}`);
     }
+    console.log(`SUMMARY: ${passedCount} passed, ${failed.length} failed, ${results.length} total`);
     if (failed.length > 0) {
       process.exitCode = 1;
     }
