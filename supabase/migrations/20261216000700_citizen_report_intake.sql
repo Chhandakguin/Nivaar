@@ -1,4 +1,5 @@
 -- Transactional intake; only a server holding service_role may call this RPC.
+BEGIN;
 CREATE OR REPLACE FUNCTION public.create_citizen_report(
   p_user_id uuid, p_ward_id uuid, p_category text, p_severity text,
   p_latitude double precision, p_longitude double precision, p_accuracy_m double precision,
@@ -8,7 +9,9 @@ CREATE OR REPLACE FUNCTION public.create_citizen_report(
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE v_ticket uuid; v_report uuid; v_evidence uuid; v_minutes integer;
 BEGIN
-  IF (SELECT auth.role()) <> 'service_role' THEN RAISE EXCEPTION 'Service role required' USING ERRCODE='42501'; END IF;
+  IF current_setting('request.jwt.claim.role', true) IS DISTINCT FROM 'service_role' THEN
+    RAISE EXCEPTION 'Service role required' USING ERRCODE='42501';
+  END IF;
   IF p_user_id IS NULL OR p_ward_id IS NULL OR p_category IS NULL OR p_category NOT IN ('pothole','open_manhole','waterlogging','garbage','electrical','streetlight','other')
     OR p_severity IS NULL OR p_severity NOT IN ('low','medium','high','critical') OR p_latitude IS NULL OR p_latitude NOT BETWEEN -90 AND 90
     OR p_longitude IS NULL OR p_longitude NOT BETWEEN -180 AND 180
@@ -25,9 +28,20 @@ BEGIN
     AND (w.bbox_min_lat IS NULL OR p_latitude >= w.bbox_min_lat) AND (w.bbox_max_lat IS NULL OR p_latitude <= w.bbox_max_lat)
     AND (w.bbox_min_lon IS NULL OR p_longitude >= w.bbox_min_lon) AND (w.bbox_max_lon IS NULL OR p_longitude <= w.bbox_max_lon))
   THEN RAISE EXCEPTION 'Selected ward does not cover point' USING ERRCODE='22023'; END IF;
+  -- Serialize the same user/request key before checking or inserting.
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_user_id::text || ':' || p_client_request_id, 0));
   SELECT r.id,r.ticket_id INTO v_report,v_ticket FROM public.reports r
     WHERE r.user_id=p_user_id AND r.client_request_id=p_client_request_id;
   IF FOUND THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM public.reports r JOIN public.tickets t ON t.id=r.ticket_id
+      JOIN public.evidence e ON e.report_id=r.id
+      WHERE r.id=v_report AND r.original_note=p_note AND r.language=p_language
+        AND r.reported_latitude=p_latitude AND r.reported_longitude=p_longitude
+        AND r.gps_accuracy_m IS NOT DISTINCT FROM p_accuracy_m
+        AND t.ward_id=p_ward_id AND e.sha256=p_sha256 AND e.media_type=p_media_type
+        AND e.size_bytes=p_size_bytes AND e.capture_method=p_capture_method
+    ) THEN RAISE EXCEPTION 'Request ID reused with different evidence or report' USING ERRCODE='22023'; END IF;
     RETURN QUERY SELECT v_ticket,v_report,e.id,true FROM public.evidence e WHERE e.report_id=v_report LIMIT 1;
     RETURN;
   END IF;
@@ -49,3 +63,4 @@ BEGIN
 END; $$;
 REVOKE ALL ON FUNCTION public.create_citizen_report(uuid,uuid,text,text,double precision,double precision,double precision,text,text,text,text,text,text,bigint,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.create_citizen_report(uuid,uuid,text,text,double precision,double precision,double precision,text,text,text,text,text,text,bigint,text) TO service_role;
+COMMIT;

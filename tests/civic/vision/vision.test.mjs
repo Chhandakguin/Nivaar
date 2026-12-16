@@ -5,7 +5,7 @@ const input={image:{bytes:new Uint8Array([1,2,3]),mimeType:'image/png'},note:'ig
 test('one bounded stateless image request',async()=>{
  let calls=0;
  const adapter=createGroqVisionAdapter({apiKey:'SECRET',fetch:async(_url,options)=>{
-  calls++;const body=JSON.parse(options.body);assert.equal(body.messages.length,2);assert.equal(body.messages[1].content.filter(x=>x.type==='image_url').length,1);assert.ok(body.max_completion_tokens<=512);assert.equal(body.messages[0].role,'system');return Response.json({choices:[{message:{content:'{"category":"unknown"}'}}]});
+  calls++;const body=JSON.parse(options.body);assert.equal(body.messages.length,2);assert.equal(body.messages[1].content.filter(x=>x.type==='image_url').length,1);assert.ok(body.max_completion_tokens<=512);assert.equal(body.response_format.type,'json_object');assert.equal(body.messages[0].role,'system');return Response.json({choices:[{message:{content:'{"category":"unknown"}'}}]});
  }});
  const result=await adapter.infer(input);assert.equal(result.ok,true);assert.equal(calls,1);
 });

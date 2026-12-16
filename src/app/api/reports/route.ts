@@ -34,8 +34,6 @@ export async function POST(request: Request) {
     || (ward.bbox_min_lon!==null && submission.lng<ward.bbox_min_lon)
     || (ward.bbox_max_lon!==null && submission.lng>ward.bbox_max_lon))
     return NextResponse.json({error:'Select the ward covering your GPS location'},{status:400});
-  const {data:existing}=await supabase.from('reports').select('ticket_id').eq('user_id',user.id).eq('client_request_id',submission.requestId).maybeSingle();
-  if (existing?.ticket_id) return NextResponse.json({ticketId:existing.ticket_id,alreadyExisted:true},{status:200});
   const serviceKey=process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!serviceKey) return NextResponse.json({error:'Report persistence unavailable'},{status:503});
 
@@ -48,18 +46,27 @@ export async function POST(request: Request) {
     ? 'critical' : triage.decision.severity;
   const ext=mime==='image/jpeg'?'jpg':mime==='image/png'?'png':'webp';
   const path=`${user.id}/${randomUUID()}.${ext}`;
+  const sha256=createHash('sha256').update(bytes).digest('hex');
   const {error:uploadError}=await supabase.storage.from('evidence-originals').upload(path,bytes,{contentType:mime,upsert:false});
   if (uploadError) return NextResponse.json({error:'Private evidence upload failed'},{status:502});
   const {url}=getSupabaseEnv();
   const admin=createAdminClient(url,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
+  const removeUncommittedUpload=async () => {
+    try {
+      const {data:reference,error:lookupError}=await admin.from('evidence').select('id').eq('private_object_path',path).maybeSingle();
+      if (!lookupError && !reference) await admin.storage.from('evidence-originals').remove([path]);
+    } catch { /* Preserve intake result; an ambiguous cleanup never deletes evidence. */ }
+  };
   const {data,error}=await admin.rpc('create_citizen_report',{
     p_user_id:user.id,p_ward_id:submission.wardId,p_category:category,p_severity:severity,
     p_latitude:submission.lat,p_longitude:submission.lng,p_accuracy_m:submission.accuracyM,
     p_note:submission.note,p_language:submission.language,p_client_request_id:submission.requestId,
-    p_object_path:path,p_sha256:createHash('sha256').update(bytes).digest('hex'),p_media_type:mime,
+    p_object_path:path,p_sha256:sha256,p_media_type:mime,
     p_size_bytes:bytes.length,p_capture_method:submission.captureMethod,
   });
   const row=Array.isArray(data)?data[0]:null;
+  if (row?.already_existed) await removeUncommittedUpload();
+  if (error && ['22023','23505','23503','23514','42501','PGRST202'].includes(error.code)) await removeUncommittedUpload();
   if (error || !row?.ticket_id || !row?.report_id || !row?.evidence_id)
     return NextResponse.json({error:'Report was not persisted; retry with the same request ID'},{status:503});
   return NextResponse.json({ticketId:row.ticket_id,reportId:row.report_id,alreadyExisted:row.already_existed,
