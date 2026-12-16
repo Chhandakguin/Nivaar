@@ -17,7 +17,7 @@ export default async function ResetPasswordPage() {
         <div className="space-y-4">
           <div
             role="alert"
-            className="rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm font-medium text-warning"
+            className="rounded-lg border border-[#92400E] bg-[#FFEDE6] px-4 py-3 text-sm font-medium text-[#7A3000]"
           >
             <span aria-hidden="true">⚠ </span>
             <span>No active recovery session was found. Request a new password reset email.</span>
@@ -33,4 +33,3 @@ export default async function ResetPasswordPage() {
     </AuthShell>
   );
 }
-

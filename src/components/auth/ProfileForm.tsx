@@ -11,6 +11,9 @@ interface ProfileFormProps {
 
 const INITIAL_STATE: AuthActionState = { status: "idle", message: "" };
 
+const FIELD_CONTROL_CLASS =
+  "min-h-12 w-full rounded-[10px] border border-[#826C63] bg-cream px-3.5 py-2.5 text-base text-cocoa focus-visible:outline-2 focus-visible:outline-cocoa focus-visible:outline-offset-2";
+
 export function ProfileForm({
   initialDisplayName,
   initialPhone,
@@ -26,8 +29,8 @@ export function ProfileForm({
           aria-live={state.status === "error" ? "assertive" : "polite"}
           className={`rounded-lg border px-4 py-3 text-sm font-medium ${
             state.status === "error"
-              ? "border-danger/40 bg-danger/10 text-danger"
-              : "border-success/40 bg-success/10 text-success"
+              ? "border-[#B91C1C] bg-[#FFEDEA] text-[#93000B]"
+              : "border-[#166534] bg-[#E2F7E7] text-[#003918]"
           }`}
         >
           <span aria-hidden="true">{state.status === "error" ? "⚠ " : "✓ "}</span>
@@ -46,7 +49,7 @@ export function ProfileForm({
           defaultValue={initialDisplayName}
           autoComplete="name"
           maxLength={120}
-          className="min-h-12 w-full rounded-[10px] border border-cocoa/35 bg-cream px-3.5 py-2.5 text-base text-cocoa"
+          className={FIELD_CONTROL_CLASS}
         />
       </div>
 
@@ -54,7 +57,7 @@ export function ProfileForm({
         <label htmlFor="profile-phone" className="block text-sm font-medium text-cocoa">
           Phone number (optional)
         </label>
-        <p id="profile-phone-hint" className="text-xs text-cocoa/80">
+        <p id="profile-phone-hint" className="text-xs text-[#5E453B]">
           Optional contact field only; does not verify phone ownership or grant privileges.
         </p>
         <input
@@ -65,7 +68,7 @@ export function ProfileForm({
           autoComplete="tel"
           maxLength={24}
           aria-describedby="profile-phone-hint"
-          className="min-h-12 w-full rounded-[10px] border border-cocoa/35 bg-cream px-3.5 py-2.5 text-base text-cocoa"
+          className={FIELD_CONTROL_CLASS}
         />
       </div>
 
@@ -77,7 +80,7 @@ export function ProfileForm({
           id="profile-language"
           name="preferred_language"
           defaultValue={initialLanguage}
-          className="min-h-12 w-full rounded-[10px] border border-cocoa/35 bg-cream px-3.5 py-2.5 text-base text-cocoa"
+          className={FIELD_CONTROL_CLASS}
         >
           <option value="en">English (en)</option>
           <option value="bn">Bengali (bn)</option>
@@ -95,4 +98,3 @@ export function ProfileForm({
     </form>
   );
 }
-

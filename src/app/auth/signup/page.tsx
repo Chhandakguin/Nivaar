@@ -17,9 +17,11 @@ export default function SignupPage() {
         <GoogleOAuthButton trustedOrigin={trustedOrigin} nextPath="/profile" />
 
         <div className="relative flex items-center py-1" aria-hidden="true">
-          <div className="flex-grow border-t border-cocoa/20" />
-          <span className="mx-3 font-mono text-xs uppercase text-cocoa/70">or</span>
-          <div className="flex-grow border-t border-cocoa/20" />
+          <div className="flex-grow border-t border-[#826C63]" />
+          <span className="mx-3 font-mono text-xs font-semibold uppercase text-[#5E453B]">
+            or
+          </span>
+          <div className="flex-grow border-t border-[#826C63]" />
         </div>
 
         <SignupForm />

@@ -42,7 +42,7 @@ export default async function LoginPage({
         {errorMessage ? (
           <div
             role="alert"
-            className="rounded-lg border border-danger/40 bg-danger/10 px-4 py-3 text-sm font-medium text-danger"
+            className="rounded-lg border border-[#B91C1C] bg-[#FFEDEA] px-4 py-3 text-sm font-medium text-[#93000B]"
           >
             <span aria-hidden="true">⚠ </span>
             <span>{errorMessage}</span>
@@ -54,8 +54,8 @@ export default async function LoginPage({
             role="status"
             className={`rounded-lg border px-4 py-3 text-sm font-medium ${
               notice.tone === "warning"
-                ? "border-warning/40 bg-warning/10 text-warning"
-                : "border-success/40 bg-success/10 text-success"
+                ? "border-[#92400E] bg-[#FFEDE6] text-[#7A3000]"
+                : "border-[#166534] bg-[#E2F7E7] text-[#003918]"
             }`}
           >
             <span aria-hidden="true">{notice.tone === "warning" ? "⚠ " : "✓ "}</span>
@@ -66,9 +66,11 @@ export default async function LoginPage({
         <GoogleOAuthButton trustedOrigin={trustedOrigin} nextPath={nextPath} />
 
         <div className="relative flex items-center py-1" aria-hidden="true">
-          <div className="flex-grow border-t border-cocoa/20" />
-          <span className="mx-3 font-mono text-xs uppercase text-cocoa/70">or</span>
-          <div className="flex-grow border-t border-cocoa/20" />
+          <div className="flex-grow border-t border-[#826C63]" />
+          <span className="mx-3 font-mono text-xs font-semibold uppercase text-[#5E453B]">
+            or
+          </span>
+          <div className="flex-grow border-t border-[#826C63]" />
         </div>
 
         <LoginForm nextPath={nextPath} />
