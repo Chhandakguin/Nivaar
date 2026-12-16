@@ -6,6 +6,7 @@ import { createServerClient } from '@supabase/ssr';
 
 const url=process.env.NEXT_PUBLIC_SUPABASE_URL, anon=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY, service=process.env.SUPABASE_SERVICE_ROLE_KEY;
 const app=process.env.TEST_APP_ORIGIN ?? 'http://localhost:3100';
+const trustedOrigin=process.env.NEXT_PUBLIC_APP_URL ?? app;
 if (!url || !anon || !service) throw new Error('Missing local Supabase config');
 const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
 const jar=new Map<string,string>();
@@ -33,7 +34,7 @@ try {
   const denied=await fetch(`${app}/api/reports`,{method:'POST',body:form,headers:{Origin:'https://other.invalid',Cookie:cookie}});
   if(denied.status!==403) throw new Error(`Origin denial failed: ${denied.status}`);
   console.log('PASS cross-origin report request denied');
-  const response=await fetch(`${app}/api/reports`,{method:'POST',body:form,headers:{Origin:app,Cookie:cookie}});
+  const response=await fetch(`${app}/api/reports`,{method:'POST',body:form,headers:{Origin:trustedOrigin,Cookie:cookie}});
   const body=await response.json();
   if(!response.ok || !body.ticketId) throw new Error(`Authenticated route persistence failed: HTTP ${response.status}`);
   ticketId=body.ticketId;
@@ -44,10 +45,18 @@ try {
   const evidencePath:string=evidence.data.private_object_path;path=evidencePath;
   if(!evidencePath.startsWith(uid+'/')) throw new Error('Private evidence path prefix wrong');
   console.log(`PASS authenticated route persisted ticket, report, private evidence; manualReview=${body.manualReview}`);
-  const replay=await fetch(`${app}/api/reports`,{method:'POST',body:form,headers:{Origin:app,Cookie:cookie}});
+  const replay=await fetch(`${app}/api/reports`,{method:'POST',body:form,headers:{Origin:trustedOrigin,Cookie:cookie}});
   const replayBody=await replay.json();
   if(!replay.ok || replayBody.ticketId!==ticketId || replayBody.alreadyExisted!==true) throw new Error(`Route idempotency failed: HTTP ${replay.status}`);
   console.log('PASS route idempotent replay returned existing ticket');
+  form.set('description','Changed synthetic note with reused request ID');
+  const mismatch=await fetch(`${app}/api/reports`,{method:'POST',body:form,headers:{Origin:trustedOrigin,Cookie:cookie}});
+  if(mismatch.status!==503) throw new Error(`Changed replay was not rejected: HTTP ${mismatch.status}`);
+  const stored=await admin.storage.from('evidence-originals').list(uid);
+  if(stored.error || stored.data?.length!==1) throw new Error(`Orphan cleanup failed: objects=${stored.data?.length ?? 'unknown'}`);
+  const original=await auth.storage.from('evidence-originals').download(path);
+  if(original.error) throw new Error('Committed evidence was removed during orphan cleanup');
+  console.log('PASS rejected replay cleaned orphan and preserved committed evidence');
 } finally {
   if(ticketId){const reports=await admin.from('reports').select('id').eq('ticket_id',ticketId);for(const r of reports.data??[])await admin.from('evidence').delete().eq('report_id',r.id);await admin.from('reports').delete().eq('ticket_id',ticketId);await admin.from('tickets').delete().eq('id',ticketId);}
   if(path)await admin.storage.from('evidence-originals').remove([path]);
