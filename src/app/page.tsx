@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 const pillars = [
   {
     code: "01",
@@ -25,7 +27,7 @@ export default function Home() {
       <div className="h-1.5 w-full bg-sky" aria-hidden="true" />
 
       <header className="border-b border-cocoa/15">
-        <div className="mx-auto flex w-full max-w-5xl items-center justify-between px-6 py-5">
+        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-5">
           <div className="flex items-center gap-3">
             <span
               className="flex h-9 w-9 items-center justify-center rounded-lg border-2 border-sky bg-cocoa text-cream font-mono text-sm font-semibold"
@@ -41,13 +43,26 @@ export default function Home() {
             </div>
           </div>
 
-          <span className="inline-flex items-center gap-2 rounded-full border border-sky bg-cream px-3.5 py-1 text-xs font-medium text-cocoa">
-            <span
-              className="h-2 w-2 rounded-full bg-sky"
-              aria-hidden="true"
-            />
-            Phase 2 Foundation
-          </span>
+          <nav aria-label="Primary" className="flex flex-wrap items-center gap-3">
+            <Link
+              href="/auth/login"
+              className="inline-flex min-h-11 items-center rounded-[10px] border border-cocoa/30 px-4 py-2 text-sm font-medium text-cocoa hover:border-cocoa"
+            >
+              Sign in
+            </Link>
+            <Link
+              href="/auth/signup"
+              className="inline-flex min-h-11 items-center rounded-[10px] bg-cocoa px-4 py-2 text-sm font-medium text-cream hover:bg-cocoa/90"
+            >
+              Create account
+            </Link>
+            <Link
+              href="/profile"
+              className="inline-flex min-h-11 items-center px-2 py-2 text-sm font-medium text-link underline underline-offset-4"
+            >
+              Profile
+            </Link>
+          </nav>
         </div>
       </header>
 
@@ -63,9 +78,9 @@ export default function Home() {
 
           <p className="max-w-2xl text-base leading-relaxed text-cocoa/90 sm:text-lg">
             Nivaar establishes a clean foundation for reporting, prioritizing,
-            and resolving local civic issues. Core application scaffolding is
-            active while interface screens and backend modules roll out in
-            upcoming phases.
+            and resolving local civic issues. Authentication, database security,
+            and core scaffolding are active while full Stitch UI screens roll out
+            in upcoming phases.
           </p>
         </section>
 
@@ -78,7 +93,7 @@ export default function Home() {
               Platform Foundation
             </h2>
             <span className="font-mono text-xs text-cocoa/80">
-              PS-6 · Core Scaffolding
+              PS-6 · Phase 2 Foundation
             </span>
           </div>
 

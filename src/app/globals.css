@@ -4,6 +4,10 @@
   --nivaar-sky: #6089C9;
   --nivaar-cream: #F7ECE6;
   --nivaar-cocoa: #462E25;
+  --nivaar-link: #31588F;
+  --nivaar-danger: #B91C1C;
+  --nivaar-warning: #92400E;
+  --nivaar-success: #166534;
   --background: var(--nivaar-cream);
   --foreground: var(--nivaar-cocoa);
   --font-system-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
@@ -18,6 +22,10 @@
   --color-sky: var(--nivaar-sky);
   --color-cream: var(--nivaar-cream);
   --color-cocoa: var(--nivaar-cocoa);
+  --color-link: var(--nivaar-link);
+  --color-danger: var(--nivaar-danger);
+  --color-warning: var(--nivaar-warning);
+  --color-success: var(--nivaar-success);
   --font-sans: var(--font-system-sans);
   --font-mono: var(--font-system-mono);
 }
@@ -28,13 +36,13 @@ body {
   font-family: var(--font-system-sans);
 }
 
-:where(a:any-link, button, [tabindex]):focus-visible {
+:where(a:any-link, button, input, select, textarea, [tabindex]):focus-visible {
   outline: 3px solid var(--nivaar-sky);
   outline-offset: 3px;
 }
 
 @media (forced-colors: active) {
-  :where(a:any-link, button, [tabindex]):focus-visible {
+  :where(a:any-link, button, input, select, textarea, [tabindex]):focus-visible {
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }
