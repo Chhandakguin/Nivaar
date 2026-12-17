@@ -1,32 +1,30 @@
-# Nivaar — Supabase Database & Storage Foundation
+# Supabase database and private storage
 
-## Migrations (Apply in Order)
+Nivaar uses Supabase Auth, PostgreSQL with row-level security, and the private `evidence-originals` Storage bucket. Apply the SQL files in `migrations/` **in filename order** to a dedicated Supabase project. The application expects all eight migrations.
 
-1. `supabase/migrations/20261216000100_init_extensions_and_core_schema.sql`
-   - Installs `pgcrypto` (and `postgis` when available) into the `extensions` schema, never `public`.
-   - Creates the 18 core logical tables with primary/foreign keys, constraints, idempotency keys, server timestamps, indexes, and the bounding-box + `haversine_distance_m` spatial fallback (plus PostGIS `geography(Point, 4326)` + `GiST` indexes when PostGIS is available).
-2. `supabase/migrations/20261216000200_rls_grants_and_sanitized_projections.sql`
-   - Creates the `private` helper schema (`SECURITY DEFINER`, `SET search_path = ''`), `handle_new_user()` profile trigger, `public_ticket_projections` sync triggers, and the `public_tickets` `security_invoker = true` view.
-   - Revokes default table/sequence grants from `anon` and `authenticated`, enables RLS on every exposed table, and adds deny-by-default explicit grants and ward-scoped policies.
-3. `supabase/migrations/20261216000300_private_storage_evidence.sql`
-   - Creates the private `evidence-originals` bucket (`public = false`, 10 MiB limit) and RLS policies on `storage.objects` restricting uploads to `<auth.uid()>/...` and reads to owners or active ward officers.
-4. `supabase/migrations/20261216000400_trusted_ward_provisioning_and_invariants.sql`
-   - Enforces immutability on `reports`/`evidence`, ticket status lifecycle transitions, and creates `public.admin_provision_ward_membership(...)` executable only by `service_role`.
-5. `supabase/migrations/20261216000500_service_role_grants.sql`
-   - Restores explicit `service_role` privileges across all 19 Nivaar tables, `public_tickets`, sequences, and `private`/`public` functions without granting anything extra to `anon` or `authenticated`.
-6. `supabase/migrations/20261216000600_fix_evidence_select_returning_rls.sql`
-   - Fixes `public.evidence` `SELECT` RLS policy evaluation during `INSERT ... RETURNING *` by evaluating `uploader_id` and parent report/closure ward membership directly without self-querying `public.evidence`.
-7. `supabase/seed.sql`
-   - Inserts idempotent `DEMO_WARD_A`, `DEMO_WARD_B`, and prototype `sla_policies` reference rows.
+| Migration | Purpose |
+|---|---|
+| `20261216000100_init_extensions_and_core_schema.sql` | Extensions, core tables, constraints, indexes, spatial fallback, and SLA schema. |
+| `20261216000200_rls_grants_and_sanitized_projections.sql` | Explicit grants, RLS policies, profile provisioning, and sanitized `public_tickets` view. |
+| `20261216000300_private_storage_evidence.sql` | Private evidence bucket and owner/ward-scoped Storage policies. |
+| `20261216000400_trusted_ward_provisioning_and_invariants.sql` | Trusted officer provisioning, ticket lifecycle and evidence invariants, closure/reopen RPCs. |
+| `20261216000500_service_role_grants.sql` | Explicit service-role grants needed by trusted server operations. |
+| `20261216000600_fix_evidence_select_returning_rls.sql` | Evidence `INSERT ... RETURNING` RLS correction. |
+| `20261216000700_citizen_report_intake.sql` | Transactional, idempotent citizen report intake RPC. |
+| `20261216000800_fix_citizen_report_role_guard.sql` | Intake RPC guard using the signed service-role JWT claim. |
 
-## Applying & Verifying Against Your Linked Supabase Project
+After migrations, apply `seed.sql` once for idempotent `DEMO_WARD_A`, `DEMO_WARD_B`, and prototype SLA policies. These are synthetic reference records, not official municipal boundaries or service commitments. The SQL can be applied in the Supabase Dashboard SQL Editor, one file at a time in the order above; use a project-specific migration workflow if you already manage the database with Supabase CLI.
 
-1. Apply migrations `0001` through `0006` and `supabase/seed.sql` using either:
-   - Supabase CLI (`supabase link --project-ref <ref>` then `supabase db push` + `supabase db execute` for `seed.sql`), **or**
-   - The Supabase Dashboard **SQL Editor** on the existing `Nivaar` project.
-2. Populate `.env.local` (never committed) from `.env.example` with `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`.
-3. Run the live direct-API security verification suite:
-   ```bash
-   node --env-file=.env.local tests/security/verify-supabase-rls.mts
-   ```
-   (Use `npm.cmd run test:security:dry` for offline artifact validation without credentials.)
+Copy the repository's `.env.example` to an ignored `.env.local`, then set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and the server-only `SUPABASE_SERVICE_ROLE_KEY`. Configure Auth site and callback URLs for the app origin. Only a trusted administrator should call `public.admin_provision_ward_membership` to grant officer access.
+
+## Verify the linked project
+
+From the repository root, with Node.js 24 and `.env.local` configured, run:
+
+```bash
+node --env-file=.env.local tests/integration/check-intake-rpc.mjs
+node --env-file=.env.local tests/integration/report-intake.mts
+node --env-file=.env.local tests/security/verify-supabase-rls.mts
+```
+
+The intake preflight expects `RPC_PREFLIGHT_CODE=22023`, showing the RPC exists and rejects invalid input. The integration and security suites create synthetic records and attempt scoped cleanup; run them against a test project when possible. `npm run test:security:dry` checks local SQL artifacts without live credentials. Never commit `.env.local` or expose service-role credentials in browser code.
